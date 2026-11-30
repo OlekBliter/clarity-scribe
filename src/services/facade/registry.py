@@ -9,13 +9,16 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-_METRIC_TITLES = {
-    "pause_ratio": "тривалість пауз",
-    "speech_rate_syllables_per_sec": "темп мовлення",
-    "f0_variability_sd": "варіативність F0",
-    "psychomotor_retardation_index": "індекс психомоторної загальмованості",
+LATENCY_METRIC = "mean_latent_response_time_sec"
+DYNAMICS_METRIC_NAMES = {
+    "speech_rate_syllables_per_sec": "Темп мовлення",
+    "pause_ratio": "Частка пауз",
+    LATENCY_METRIC: "Латентність відповіді",
+    "f0_variability_sd": "Мінливість голосу F0",
 }
-_DIRECTION_PHRASES = {"up": "зростає", "down": "зменшується", "stable": "стабільна"}
+INSUFFICIENT = "Замало даних для тренду"
+_DIRECTION_PHRASES = {"up": "зростає", "down": "зменшується", "stable": "без виразної зміни"}
+
 
 def fmt_date(value: date) -> str:
     """Format a date the way the UI shows it: ``02.10.2026``."""
@@ -90,10 +93,14 @@ def trend_direction(slope: float | None, baseline: float) -> str:
     return "up" if slope > 0 else "down"
 
 
-def dynamics_summary(trends: list[dict[str, Any]]) -> str:
-    """Template sentence built from the trend directions."""
-    parts = [
-        f"{_METRIC_TITLES.get(t['metric'], t['metric'])} — {_DIRECTION_PHRASES[t['direction']]}"
-        for t in trends
-    ]
-    return "Порівняно з першим візитом: " + "; ".join(parts) + "."
+def dynamics_view(trends, numbers):
+    by_metric = {trend["metric"]: trend for trend in trends}
+    selected = []
+    lines = []
+    for metric, title in DYNAMICS_METRIC_NAMES.items():
+        trend = by_metric.get(metric, {"metric": metric, "values": [], "slope": None, "direction": "stable"})
+        selected.append(trend)
+        phrase = _DIRECTION_PHRASES[trend["direction"]] if trend["slope"] is not None else INSUFFICIENT.lower()
+        lines.append(f"{title} — {phrase}.")
+    return {"available": True, "sessions_label": sessions_label(numbers),
+            "trends": selected, "summary_text": "\n".join(lines)}

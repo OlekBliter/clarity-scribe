@@ -50,7 +50,7 @@ from .registry import (
     fmt_date,
     sessions_label,
     trend_direction,
-    dynamics_summary,
+    dynamics_view,
 )
 
 if TYPE_CHECKING:
@@ -454,12 +454,7 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
                 "slope": stats.slope_per_session,
                 "direction": trend_direction(stats.slope_per_session, stats.baseline_value),
             })
-        return {
-            "available": True,
-            "sessions_label": sessions_label(sorted(numbers)),
-            "trends": trends,
-            "summary_text": dynamics_summary(trends),
-        }
+        return dynamics_view(trends, sorted(numbers))
 
     # ----------------------------------------------------------------- llm`s connection
 

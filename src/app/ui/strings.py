@@ -249,15 +249,20 @@ DYNAMICS_NO_SLOPE = "нахил: —"
 DYNAMICS_POINT_TOOLTIP = "Сесія {session}: {value} {unit}"
 DYNAMICS_NEEDS_SESSIONS = "Для перегляду динаміки потрібні щонайменше 2 підтверджені сесії."
 DYNAMICS_DIRECTIONS = {"up": "↑ зростає", "down": "↓ зменшується", "stable": "→ стабільно"}
-DYNAMICS_METRIC_NAMES = {
-    "pause_ratio": "Частка пауз",
-    "speech_rate_syllables_per_sec": "Темп мовлення",
-    "f0_variability_sd": "Варіативність F0",
-    "psychomotor_retardation_index": "Індекс психомоторної загальмованості",
+from src.services.facade.registry import DYNAMICS_METRIC_NAMES, INSUFFICIENT, LATENCY_METRIC
+
+DYNAMICS_HINTS = {
+    "speech_rate_syllables_per_sec": "Середня кількість складів за секунду мовлення пацієнта. Вища точка означає швидший темп.",
+    "pause_ratio": "Частка часу всередині реплік пацієнта, яка припадає на паузи. Наприклад, 25% — це чверть часу цих реплік.",
+    LATENCY_METRIC: "Середній час від завершення репліки лікаря до початку наступної репліки пацієнта. Вища точка означає довшу паузу перед відповіддю.",
+    "f0_variability_sd": "Показує, наскільки змінювалася висота голосу пацієнта під час мовлення. Вища точка означає більші коливання висоти голосу.",
 }
+DYNAMICS_PERIOD = "Тенденція за всіма сесіями з вимірами"
+DYNAMICS_MISSING = "Немає вимірів"
 DYNAMICS_PERCENT_UNIT = "%"
 DYNAMICS_POINT_BUBBLE = "Сесія {session}\n{value} {unit}"
 DYNAMICS_SLOPE_UNITS = {
+    LATENCY_METRIC: "с",
     "pause_ratio": "в.п.",
     "speech_rate_syllables_per_sec": "складів/с",
     "f0_variability_sd": "Гц",
