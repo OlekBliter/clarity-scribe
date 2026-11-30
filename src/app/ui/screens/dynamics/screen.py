@@ -1,12 +1,13 @@
 """Трекінг динаміки показників за підтвердженими сесіями."""
 from __future__ import annotations
 
+from html import escape
 from typing import Any
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
+    QPushButton, QToolButton, QToolTip, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from src.app.ui import metrics, strings
@@ -46,6 +47,25 @@ class _PreviewChart(SparklineChart):
             super().keyPressEvent(event)
 
 
+def _help(metric):
+    button = QToolButton()
+    button.setText("ⓘ")
+    hint = strings.DYNAMICS_HINTS[metric]
+    button.setAccessibleName(strings.DYNAMICS_METRIC_NAMES[metric])
+    button.setAccessibleDescription(hint)
+    tip = f"<p>{escape(hint)}</p>"
+    button.setToolTip(tip)
+    button.clicked.connect(lambda: QToolTip.showText(button.mapToGlobal(button.rect().bottomLeft()), tip, button))
+    return button
+
+
+def _badge(direction, has_trend):
+    badge = Badge(strings.INSUFFICIENT if not has_trend else strings.DYNAMICS_DIRECTIONS[direction],
+                  "neutral" if not has_trend else _DIRECTION_VARIANTS[direction])
+    badge.setToolTip(strings.DYNAMICS_PERIOD)
+    return badge
+
+
 def _plot(chart, metric, points):
     sessions = [point["session_number"] for point in points]
     values = [point["value"] for point in points]
@@ -73,11 +93,14 @@ class _MetricCard(QFrame):
         layout.setSpacing(metrics.SPACING_SMALL)
 
         header = QHBoxLayout()
-        header.addWidget(_label(
+        title = _label(
             strings.DYNAMICS_METRIC_NAMES.get(metric, metric), "CardTitle", wrap=True,
-        ), 1)
-        badge = Badge(strings.DYNAMICS_DIRECTIONS[direction], _DIRECTION_VARIANTS[direction], self)
-        header.addWidget(badge, alignment=Qt.AlignmentFlag.AlignTop)
+        )
+        title.ensurePolished()
+        title.setMinimumHeight(2 * title.fontMetrics().lineSpacing())
+        title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        header.addWidget(title, 1)
+        header.addWidget(_badge(direction, slope is not None), alignment=Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
         chart = _PreviewChart(self)
@@ -86,6 +109,9 @@ class _MetricCard(QFrame):
         chart.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         _plot(chart, metric, preview)
         layout.addWidget(chart, 1)
+        if not history:
+            chart.hide()
+            layout.addWidget(_label(strings.DYNAMICS_MISSING, "Muted"))
 
         if metric == "pause_ratio" and slope is not None:
             slope *= 100
@@ -95,7 +121,14 @@ class _MetricCard(QFrame):
             unit = strings.DYNAMICS_SLOPE_UNITS.get(metric)
             template = strings.DYNAMICS_SLOPE_WITH_UNIT if unit else strings.DYNAMICS_SLOPE
             slope_text = template.format(value=slope, unit=unit)
-        layout.addWidget(_label(slope_text, "Muted", wrap=True))
+        if slope is None and history:
+            slope_text = strings.INSUFFICIENT
+        footer = QHBoxLayout()
+        caption = _label(slope_text, "Muted", wrap=True)
+        caption.setToolTip(strings.DYNAMICS_PERIOD)
+        footer.addWidget(caption, 1)
+        footer.addWidget(_help(metric))
+        layout.addLayout(footer)
         chart.activated.connect(lambda: open_history(chart, metric, history, direction, slope_text))
 
 
@@ -113,8 +146,8 @@ class _HistoryOverlay(QFrame):
         layout.setSpacing(metrics.SPACING)
         header = QHBoxLayout()
         header.addWidget(_label(title, "ScreenTitle", wrap=True), 1)
-        header.addWidget(Badge(strings.DYNAMICS_DIRECTIONS[direction],
-                               _DIRECTION_VARIANTS[direction], self.panel))
+        header.addWidget(_help(metric))
+        header.addWidget(_badge(direction, len(history) >= 2), alignment=Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
         surface = QFrame(self.panel)
@@ -238,17 +271,10 @@ class DynamicsScreen(BaseScreen):
         results.setSpacing(metrics.SPACING)
         self._grid = QGridLayout()
         self._grid.setSpacing(metrics.SPACING)
-        for column in range(metrics.DYNAMICS_COLUMNS):
+        for column in range(4):
             self._grid.setColumnStretch(column, 1)
         results.addLayout(self._grid)
 
-        self._summary_box = QFrame(self._results)
-        self._summary_box.setObjectName("SummaryBox")
-        summary_layout = QVBoxLayout(self._summary_box)
-        summary_layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
-        self._summary = _label("", "Subtitle", wrap=True)
-        summary_layout.addWidget(self._summary)
-        results.addWidget(self._summary_box)
         layout.addWidget(self._results)
         layout.addWidget(_label(strings.DYNAMICS_NOTE, "Muted", wrap=True))
         layout.addStretch()
@@ -330,17 +356,17 @@ class DynamicsScreen(BaseScreen):
             self._status.show()
             return
 
-        shown = []
-        truncated = False
+        numbers = sorted({p["session_number"] for t in data["trends"] for p in t["values"]})
+        shown = numbers[-metrics.DYNAMICS_MAX_SESSIONS:]
+        truncated = len(shown) < len(numbers)
         for index, trend in enumerate(data["trends"]):
             points = sorted(trend["values"], key=lambda point: point["session_number"])
-            preview = points[-metrics.DYNAMICS_MAX_SESSIONS:]
-            truncated |= len(preview) < len(points)
-            shown.extend(point["session_number"] for point in preview)
+            preview = [p for p in points if p["session_number"] in shown]
+            row, slot = divmod(index, 2)
+            column = slot * 2
             card = _MetricCard(trend["metric"], trend["direction"], preview, points,
                                trend["slope"], self._results, self._open_history)
-            row, column = divmod(index, metrics.DYNAMICS_COLUMNS)
-            self._grid.addWidget(card, row, column)
+            self._grid.addWidget(card, row, column, 1, 2)
 
         sessions = data["sessions_label"]
         if truncated:
@@ -349,8 +375,6 @@ class DynamicsScreen(BaseScreen):
             self._status.show()
         self._sessions.setText(strings.DYNAMICS_SESSIONS.format(sessions=sessions))
         self._sessions.show()
-        self._summary.setText(data["summary_text"])
-        self._summary_box.setVisible(bool(data["summary_text"]))
         self._data = dict(data, patient_name=self._patient_name)
         self.export.setEnabled(True)
         self._results.show()

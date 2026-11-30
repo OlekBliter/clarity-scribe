@@ -162,16 +162,19 @@ def export_dynamics(data: dict, path: str):
                 unit = "%" if percent else S.DYNAMICS_SLOPE_UNITS.get(metric, "")
                 name = S.DYNAMICS_METRIC_NAMES.get(metric, metric)
                 values = {v["session_number"]: v["value"] for v in trend["values"]}
-                direction = S.DYNAMICS_DIRECTIONS.get(trend["direction"], trend["direction"])
                 slope = trend.get("slope")
-                if slope is not None:
-                    direction += "\n" + S.DYNAMICS_SLOPE_WITH_UNIT.format(value=slope*factor, unit=S.DYNAMICS_SLOPE_UNITS.get(metric, ""))
+                if slope is None:
+                    slope_text = S.INSUFFICIENT if values else S.DYNAMICS_MISSING
+                else:
+                    slope_unit = S.DYNAMICS_SLOPE_UNITS.get(metric, "")
+                    template = S.DYNAMICS_SLOPE_WITH_UNIT if slope_unit else S.DYNAMICS_SLOPE
+                    slope_text = template.format(value=slope * factor, unit=slope_unit)
                 row = [f"{name} {unit}".strip()]
                 for n in numbers:
                     row.append(f"{values[n]*factor:.4g}" if values.get(n) is not None else S.PDF_MISSING)
-                rows.append([*row, direction])
-            parts.append(_table([S.PDF_METRIC_HEADERS[0], *(f"№{n}" for n in numbers), S.PDF_METRIC_HEADERS[-1]], rows))
-        parts.extend(("<h2>" + S.PDF_TREND_SUMMARY + "</h2>", _p(data.get("summary_text"))))
+                rows.append([*row, slope_text])
+            parts.append(_table([S.PDF_METRIC_HEADERS[0], *(f"№{n}" for n in numbers),
+                                 "Нахил за візит"], rows))
     else:
         parts.append(_p(S.DYNAMICS_EMPTY))
     _write_pdf("".join(parts), path, S.PDF_DYNAMICS_TITLE)

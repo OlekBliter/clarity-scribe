@@ -29,6 +29,7 @@ from typing import Any
 
 from src.schemas.contracts import BOOL_FIELDS, MODEL_FIELDS
 
+from .registry import dynamics_view, trend_direction
 from .facade import (
     PROCESSING_STEPS,
     STAGE_KEYS,
@@ -58,14 +59,9 @@ _STEP_TO_STAGE = {
     "s4_generate": "soap",
     "s4_restore": "soap",
 }
-_METRIC_TITLES = {
-    "pause_ratio": "тривалість пауз",
-    "speech_rate_syllables_per_sec": "темп мовлення",
-    "f0_variability_sd": "варіативність F0",
-    "psychomotor_retardation_index": "індекс психомоторної загальмованості",
-}
 # metric -> (value at session 1, change per session)
 _METRIC_SEED = {
+    "mean_latent_response_time_sec": (0.8, 0.04),
     "pause_ratio": (0.28, 0.02),
     "speech_rate_syllables_per_sec": (3.4, -0.25),
     "f0_variability_sd": (14.8, -0.02),
@@ -160,16 +156,6 @@ def _age(birth_date: str | None) -> int | None:
     return None
 
 
-def _direction(slope: float | None, baseline: float) -> str:
-    """Slope above +5% of the baseline per session is "up", below -5% is "down"."""
-    if slope is None or baseline == 0:
-        return "stable"
-    ratio = slope / abs(baseline)
-    if ratio > 0.05:
-        return "up"
-    return "down" if ratio < -0.05 else "stable"
-
-
 class ClarityScribeFacadeStub(ClarityScribeFacade):
     """Fake facade with demo data and the real behaviour rules."""
 
@@ -251,7 +237,10 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             "date": day, "status": status, "failed_step": None, "language": "uk",
             "soap": self._new_soap(approved=(status == "approved")) if status in ("drafted", "approved") else None,
             "biomarkers": {
-                metric: round(base + step * (number - 1), 4) for metric, (base, step) in _METRIC_SEED.items()
+                metric: round(min(1, max(0, base + step * (number - 1)))
+                              if metric in ("pause_ratio", "psychomotor_retardation_index")
+                              else max(0, base + step * (number - 1)), 4)
+                for metric, (base, step) in _METRIC_SEED.items()
             },
         }
         return session_id
@@ -777,21 +766,9 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
                     "metric": metric,
                     "values": [{"session_number": n, "value": v} for n, v in zip(numbers, values)],
                     "slope": round(slope, 4),
-                    "direction": _direction(slope, values[0]),
+                    "direction": trend_direction(slope, values[0]),
                 })
-            return {
-                "available": True,
-                "sessions_label": f"{numbers[0]}–{numbers[-1]}",
-                "trends": trends,
-                "summary_text": self._summary(trends),
-            }
-
-    @staticmethod
-    def _summary(trends: list[dict[str, Any]]) -> str:
-        """Template summary built from the directions (S5Out has no text)."""
-        phrases = {"up": "зростає", "down": "зменшується", "stable": "стабільна"}
-        parts = [f"{_METRIC_TITLES.get(t['metric'], t['metric'])} — {phrases[t['direction']]}" for t in trends]
-        return "Порівняно з першим візитом: " + "; ".join(parts) + "."
+            return dynamics_view(trends, numbers)
 
     # ----------------------------------------------------------------- llm`s connection
 
