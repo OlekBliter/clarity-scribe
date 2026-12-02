@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .LLM import LLM
+from .LLMs.LLM import LLM
 from .exceptions import ClinicalEngineError, LLMResponseError
 from .prompt_manager import PromptManager
 from .placeholder_validation import allowed_placeholders, invalid_placeholders
@@ -12,10 +12,19 @@ from src.schemas import contracts
 class ClinicalService:
     """Generate clinical documents through dict -> dict service contracts."""
 
-    def __init__(self, llm: LLM | None = None, prompt_manager: PromptManager | None = None):
+    def __init__(self, llm: LLM | None = None, prompt_manager: PromptManager | None = None, *, provider: str = "gemini"):
         if llm is None:
-            from .Gemini import Gemini
-            llm = Gemini()
+            if provider == "gemini":
+                from .LLMs.Gemini import Gemini
+                llm = Gemini()
+            elif provider == "groq":
+                from .LLMs.Groq import Groq
+                llm = Groq()
+            elif provider == "cerebras":
+                from .LLMs.Cerebas import Cerebras
+                llm = Cerebras()
+            else:
+                raise ClinicalEngineError("Unknown LLM provider")
         self.llm = llm
         self.prompt_manager = prompt_manager if prompt_manager else PromptManager(prompts_dir=Path(__file__).parent / "prompts")
 
@@ -87,7 +96,7 @@ Your task is structured evidence extraction, not diagnosis or treatment advice.
             return contracts.S3Out.model_validate_json(response).model_dump()
         except (ValidationError, json.JSONDecodeError) as error:
             raise LLMResponseError(
-                "Gemini returned an invalid medical card response."
+                "LLM returned an invalid medical card response."
             ) from error
 
     def generate_soap_note(self, input_data: dict) -> dict:
@@ -151,7 +160,7 @@ The output is a clinician-reviewable draft, not a medical decision.
 """)
             return contracts.Subjective.model_validate_json(response)
         except (ValidationError, json.JSONDecodeError) as error:
-            raise LLMResponseError("Gemini returned an invalid subjective response.") from error
+            raise LLMResponseError("LLM returned an invalid subjective response.") from error
 
     def __fetch_objective(self, transcription: Any, biomarkers: Any) -> contracts.Objective:
         prompt = self.prompt_manager.get_prompt(
@@ -168,7 +177,7 @@ features; it is not a psychiatric diagnosis or validated clinical risk score.
 """)
             return contracts.Objective.model_validate_json(response)
         except (ValidationError, json.JSONDecodeError) as error:
-            raise LLMResponseError("Gemini returned an invalid objective response.") from error
+            raise LLMResponseError("LLM returned an invalid objective response.") from error
 
     def __fetch_assessment(
         self,
@@ -190,7 +199,7 @@ The draft is for clinician review and must not introduce an independent diagnosi
 """)
             return contracts.Assessment.model_validate_json(response)
         except (ValidationError, json.JSONDecodeError) as error:
-            raise LLMResponseError("Gemini returned an invalid assessment response.") from error
+            raise LLMResponseError("LLM returned an invalid assessment response.") from error
 
     def __fetch_plan(
         self,
@@ -213,4 +222,4 @@ Never present a model-generated suggestion as an already prescribed treatment.
 """)
             return TypeAdapter(list[contracts.PlanItem]).validate_json(response)
         except (ValidationError, json.JSONDecodeError) as error:
-            raise LLMResponseError("Gemini returned an invalid plan response.") from error
+            raise LLMResponseError("LLM returned an invalid plan response.") from error

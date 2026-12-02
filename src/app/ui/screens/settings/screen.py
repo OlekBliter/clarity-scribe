@@ -37,8 +37,7 @@ class SettingsScreen(BaseScreen):
     def __init__(self, facade, router, parent=None) -> None:
         super().__init__(facade, router, parent)
         self._channels_swapped = False
-        self._has_saved_key = False
-        self._provider_ids = ["gemini"]
+        self._saved_keys = {}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(*(metrics.CONTENT_MARGIN,) * 4)
@@ -91,20 +90,27 @@ class SettingsScreen(BaseScreen):
     def _apply_settings(self, data: dict) -> None:
         self._channels_swapped = bool(data["channels_swapped"])
         self._update_channel_badges()
-        self._provider_ids = list(data.get("providers") or ["gemini"])
+        self._provider_combo.blockSignals(True)
+        self._provider_combo.clear()
+        for pid in data.get("providers") or ["gemini"]:
+            self._provider_combo.addItem(strings.SETTINGS_LLM_PROVIDERS[pid], pid)
+        fit_combo_popup(self._provider_combo)
         provider = str(data.get("llm_provider", "gemini")).lower()
-        if provider in self._provider_ids:
-            self._provider_combo.setCurrentIndex(self._provider_ids.index(provider))
-        self._has_saved_key = bool(data["has_api_key"])
-        self._api_key_input.setPlaceholderText(
-            strings.SETTINGS_API_KEY_SAVED_PLACEHOLDER if self._has_saved_key
-            else strings.SETTINGS_API_KEY_PLACEHOLDER)
+        self._provider_combo.setCurrentIndex(max(0, self._provider_combo.findData(provider)))
+        self._provider_combo.blockSignals(False)
+        self._saved_keys = data.get("saved_keys", {provider: data["has_api_key"]})
+        self._provider_changed()
         self._db_path_input.setText(data["db_path"])
         self._audio_path_input.setText(data["audio_dir"])
 
+    def _provider_changed(self) -> None:
+        self._api_key_input.clear()
+        self._api_key_input.setPlaceholderText(
+            strings.SETTINGS_API_KEY_SAVED_PLACEHOLDER if self._saved_keys.get(self._current_provider())
+            else strings.SETTINGS_API_KEY_PLACEHOLDER)
+
     def _current_provider(self) -> str:
-        index = max(self._provider_combo.currentIndex(), 0)
-        return self._provider_ids[min(index, len(self._provider_ids) - 1)]
+        return self._provider_combo.currentData() or "gemini"
 
     def _build_audio_card(self) -> QFrame:
         card = QFrame()
@@ -168,7 +174,8 @@ class SettingsScreen(BaseScreen):
 
         layout.addWidget(QLabel(strings.SETTINGS_LLM_PROVIDER_LABEL))
         self._provider_combo = QComboBox()
-        self._provider_combo.addItems(strings.SETTINGS_LLM_PROVIDERS)
+        self._provider_combo.addItem(strings.SETTINGS_LLM_PROVIDERS["gemini"], "gemini")
+        self._provider_combo.currentIndexChanged.connect(self._provider_changed)
         fit_combo_popup(self._provider_combo)
         layout.addWidget(self._provider_combo)
 

@@ -115,7 +115,7 @@ _SOAP_SEED = {
         ("Розглянути щоденний самоконтроль настрою та сну", "recommended"),
     ),
 }
-_LLM_PROVIDERS = frozenset({"gemini"})
+_LLM_PROVIDERS = ("gemini", "groq", "cerebras")
 _LANGUAGES = ("uk",)
 # Fake paths shown on the Settings screen (the stub has no data directory).
 _STUB_DB_PATH = "C:/Users/demo/AppData/Roaming/clarityscribe/clarityscribe.db"
@@ -191,6 +191,7 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             "llm_provider": "gemini",
             "has_api_key": False,
         }
+        self._saved_providers: set[str] = set()
         self._seed()
 
     # ------------------------------------------------------------------ seeding
@@ -785,7 +786,7 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             return {"ok": False, "message": "Невідомий провайдер LLM", "latency_ms": None}
         key = (api_key or "").strip()
         with self._lock:
-            has_saved_key = self._settings["has_api_key"]
+            has_saved_key = provider.strip().lower() in self._saved_providers
         if not key and not has_saved_key:
             return {"ok": False, "message": "Введіть API-ключ", "latency_ms": None}
         if key.startswith("bad"):
@@ -804,10 +805,11 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
         """
         with self._lock:
             settings = dict(self._settings)
+            settings["saved_keys"] = {p: p in self._saved_providers for p in _LLM_PROVIDERS}
         settings.update(
             db_path=_STUB_DB_PATH,
             audio_dir=_STUB_AUDIO_DIR,
-            providers=sorted(_LLM_PROVIDERS),
+            providers=list(_LLM_PROVIDERS),
             languages=list(_LANGUAGES),
         )
         return settings
@@ -830,4 +832,5 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             self._settings["language"] = language
             self._settings["llm_provider"] = llm_provider
             if (api_key or "").strip():
-                self._settings["has_api_key"] = True
+                self._saved_providers.add(llm_provider)
+            self._settings["has_api_key"] = llm_provider in self._saved_providers

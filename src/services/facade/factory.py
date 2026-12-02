@@ -65,6 +65,9 @@ def create_facade(use_stub: bool = True) -> ClarityScribeFacade:
 
     db = Database(directory / _DB_FILE)
     db.init_schema()
-    orchestrator = Orchestrator(db, build_default_systems(), directory)
+    from . import settings_store
+
+    systems = build_default_systems(lambda: settings_store.load(directory)["llm_provider"])
+    orchestrator = Orchestrator(db, systems, directory)
     orchestrator.retry_audio_cleanup()
     return ClarityScribeFacadeImpl(orchestrator, db)
