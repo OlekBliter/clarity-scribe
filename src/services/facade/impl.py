@@ -64,6 +64,7 @@ _GENERIC_ERROR = "Сталася помилка. Спробуйте ще раз"
 _LANGUAGES = ("uk",)
 
 _PROCESS_ERRORS = {
+    "quota_exhausted": "Квоту провайдера вичерпано. Перевірте квоту в кабінеті провайдера або виберіть іншого в налаштуваннях.",
     "missing_api_key": "Додайте API-ключ провайдера у Налаштуваннях і продовжте обробку.",
     "key_rejected": "Провайдер відхилив ключ або доступ до моделі. Перевірте ключ у Налаштуваннях.",
     "rate_limit": "Досягнуто ліміту провайдера. Спробуйте пізніше.",
@@ -73,6 +74,20 @@ _PROCESS_ERRORS = {
     "network_unavailable": "Не вдалося з’єднатися з провайдером. Перевірте інтернет і продовжте обробку.",
     "NoSpeechError": "У записі не розпізнано мовлення. Перевірте файл і виберіть потрібний запис.",
 }
+
+
+def _process_error_message(code: str | None) -> str:
+    from datetime import datetime
+
+    if code and code.startswith("rate_limit_until:"):
+        try:
+            retry_at = datetime.fromtimestamp(int(code.split(":", 1)[1]))
+        except (ValueError, OverflowError, OSError):
+            return _PROCESS_ERRORS["rate_limit"]
+        if retry_at <= datetime.now():
+            return "Час очікування минув. Можна продовжити обробку."
+        return f"Досягнуто ліміту провайдера. Спробуйте після {retry_at:%d.%m.%Y %H:%M:%S}."
+    return _PROCESS_ERRORS.get(code, _GENERIC_ERROR)
 
 
 # Any callable; lets ``_guard`` return the same type it receives.
@@ -136,7 +151,7 @@ def _guard(method: F) -> F:
         except DoctorInputError as exc:
             raise FacadeError(str(exc)) from exc
         except StepFailedError as exc:
-            raise FacadeError(_PROCESS_ERRORS.get(exc.error_message, _GENERIC_ERROR)) from exc
+            raise FacadeError(_process_error_message(exc.error_message)) from exc
         except (RepositoryError, OSError, LongitudinalError, LLMRequestError) as exc:
             logger.warning("Facade %s: %s", method.__name__, type(exc).__name__)
             raise FacadeError(_GENERIC_ERROR) from exc
@@ -278,7 +293,7 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
         state = self._o.get_processing_state(session_id)
         return {
             "stages": state["stages"],
-            "error": _PROCESS_ERRORS.get(state["error"], _GENERIC_ERROR) if state["failed_step"] else None,
+            "error": _process_error_message(state["error"]) if state["failed_step"] else None,
             "finished": state["finished"],
         }
 

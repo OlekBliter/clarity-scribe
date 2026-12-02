@@ -1,6 +1,9 @@
 from copy import deepcopy
 import json
 import asyncio
+import math
+import time
+from email.utils import parsedate_to_datetime
 import os
 from typing import Any, Optional
 
@@ -27,6 +30,26 @@ from ..exceptions import (
 )
 
 load_dotenv()
+
+
+_REQUEST_BUDGET = 90
+
+
+def _retry_delay(headers: httpx.Headers) -> float | None:
+    for name, scale in (("retry-after", 1), ("retry-after-ms", 0.001)):
+        value = headers.get(name)
+        if not value:
+            continue
+        try:
+            delay = float(value) * scale
+        except ValueError:
+            try:
+                delay = max(0, parsedate_to_datetime(value).timestamp() - time.time())
+            except (ValueError, TypeError, OverflowError, OSError):
+                continue
+        if math.isfinite(delay) and delay >= 0:
+            return delay
+    return None
 
 
 def _prepare_strict_schema(node: dict[str, Any]) -> None:
@@ -76,6 +99,7 @@ class OpenAICompatibleLLM(LLM):
         messages: list[dict[str, str]],
         response_format: Optional[dict[str, Any]],
     ):
+        deadline = asyncio.get_running_loop().time() + _REQUEST_BUDGET
         key = self._resolve_api_key()
 
         async with AsyncOpenAI(
@@ -96,11 +120,26 @@ class OpenAICompatibleLLM(LLM):
                 except AuthenticationError as exc:
                     raise ProviderFailure("key_rejected") from exc
                 except RateLimitError as exc:
-                    raise ProviderFailure("rate_limit") from exc
+                    body = exc.body if isinstance(exc.body, dict) else {}
+                    error = body.get("error", body)
+                    if isinstance(error, dict) and any(
+                        error.get(field) in ("insufficient_quota", "billing_hard_limit_reached")
+                        for field in ("code", "type")
+                    ):
+                        raise ProviderFailure("quota_exhausted") from exc
+                    delay = _retry_delay(exc.response.headers)
+                    reason = "rate_limit"
+                    if delay is not None:
+                        reason = f"rate_limit_until:{math.ceil(time.time() + delay)}"
+                    wait = max(1, delay) if delay is not None else 2
+                    if attempt or asyncio.get_running_loop().time() + wait + 1 >= deadline:
+                        raise ProviderFailure(reason) from exc
+                    await asyncio.sleep(wait)
                 except BadRequestError as exc:
                     # Fallback to best-effort schema mode if strict mode is rejected
                     if (
-                        response_format is not None
+                        attempt == 0
+                        and response_format is not None
                         and response_format.get("json_schema", {}).get("strict") is True
                         and "json_schema" in str(exc).lower()
                     ):
@@ -172,7 +211,7 @@ class OpenAICompatibleLLM(LLM):
 
         try:
             response = asyncio.run(
-                asyncio.wait_for(self._request(messages, response_format), timeout=90)
+                asyncio.wait_for(self._request(messages, response_format), timeout=_REQUEST_BUDGET)
             )
             text = response.choices[0].message.content if response.choices else None
             if not text:
