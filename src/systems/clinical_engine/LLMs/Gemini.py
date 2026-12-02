@@ -11,7 +11,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from src.schemas import contracts
 from .LLM import LLM
-from .exceptions import LLMResponseError, MissingApiKey, ProviderFailure
+from systems.clinical_engine.exceptions import LLMResponseError, MissingApiKey, ProviderFailure
 
 # google-genai may use its optional aiohttp backend for async requests.
 _TRANSPORT_ERRORS = (httpx.TransportError,)

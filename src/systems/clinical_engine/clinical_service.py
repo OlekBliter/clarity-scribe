@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .LLM import LLM
+from systems.clinical_engine.LLMs.LLM import LLM
 from .exceptions import ClinicalEngineError, LLMResponseError
 from .prompt_manager import PromptManager
 from .placeholder_validation import allowed_placeholders, invalid_placeholders
@@ -14,7 +14,7 @@ class ClinicalService:
 
     def __init__(self, llm: LLM | None = None, prompt_manager: PromptManager | None = None):
         if llm is None:
-            from .Gemini import Gemini
+            from systems.clinical_engine.LLMs.Gemini import Gemini
             llm = Gemini()
         self.llm = llm
         self.prompt_manager = prompt_manager if prompt_manager else PromptManager(prompts_dir=Path(__file__).parent / "prompts")
