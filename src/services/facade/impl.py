@@ -64,13 +64,13 @@ _GENERIC_ERROR = "Сталася помилка. Спробуйте ще раз"
 _LANGUAGES = ("uk",)
 
 _PROCESS_ERRORS = {
-    "missing_api_key": "Додайте API-ключ Gemini у Налаштуваннях і продовжте обробку.",
-    "key_rejected": "Gemini відхилив ключ або доступ до моделі. Перевірте ключ у Налаштуваннях.",
-    "rate_limit": "Досягнуто ліміту Gemini. Спробуйте пізніше.",
-    "provider_busy": "Gemini тимчасово недоступний. Продовжте обробку пізніше.",
-    "provider_request": "Gemini відхилив запит. Перевірте налаштування моделі.",
-    "provider_timeout": "Gemini не відповів вчасно. Спробуйте продовжити обробку.",
-    "network_unavailable": "Не вдалося з’єднатися з Gemini. Перевірте інтернет і продовжте обробку.",
+    "missing_api_key": "Додайте API-ключ провайдера у Налаштуваннях і продовжте обробку.",
+    "key_rejected": "Провайдер відхилив ключ або доступ до моделі. Перевірте ключ у Налаштуваннях.",
+    "rate_limit": "Досягнуто ліміту провайдера. Спробуйте пізніше.",
+    "provider_busy": "Провайдер тимчасово недоступний. Продовжте обробку пізніше.",
+    "provider_request": "Провайдер відхилив запит. Перевірте налаштування моделі.",
+    "provider_timeout": "Провайдер не відповів вчасно. Спробуйте продовжити обробку.",
+    "network_unavailable": "Не вдалося з’єднатися з провайдером. Перевірте інтернет і продовжте обробку.",
     "NoSpeechError": "У записі не розпізнано мовлення. Перевірте файл і виберіть потрібний запис.",
 }
 
@@ -492,7 +492,8 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
             "has_api_key": settings_store.has_api_key(data_dir, provider),
             "db_path": str(self._db.db_path),
             "audio_dir": str(data_dir / "audio"),
-            "providers": sorted(settings_store.PROVIDER_ENV_KEYS),
+            "providers": list(settings_store.PROVIDER_ENV_KEYS),
+            "saved_keys": {p: settings_store.has_api_key(data_dir, p) for p in settings_store.PROVIDER_ENV_KEYS},
             "languages": list(_LANGUAGES),
         }
 

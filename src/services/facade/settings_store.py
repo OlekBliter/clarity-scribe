@@ -19,7 +19,7 @@ DEFAULTS: dict[str, Any] = {
 
 _write_lock = Lock()
 
-PROVIDER_ENV_KEYS = {"gemini": "GEMINI_API_KEY"}
+PROVIDER_ENV_KEYS = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "cerebras": "CEREBRAS_API_KEY"}
 
 
 def load(data_dir: Path) -> dict[str, Any]:

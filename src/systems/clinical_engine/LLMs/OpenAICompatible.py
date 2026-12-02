@@ -1,3 +1,5 @@
+from copy import deepcopy
+import json
 import asyncio
 import os
 from typing import Any, Optional
@@ -18,13 +20,28 @@ from pydantic import BaseModel, TypeAdapter
 
 from src.schemas import contracts
 from .LLM import LLM
-from systems.clinical_engine.exceptions import (
+from ..exceptions import (
     LLMResponseError,
     MissingApiKey,
     ProviderFailure,
 )
 
 load_dotenv()
+
+
+def _prepare_strict_schema(node: dict[str, Any]) -> None:
+    node.pop("default", None)
+    if node.get("type") == "object":
+        node["additionalProperties"] = False
+        node["required"] = list(node.get("properties", {}))
+    for key in ("properties", "$defs"):
+        for child in node.get(key, {}).values():
+            _prepare_strict_schema(child)
+    for key in ("anyOf", "oneOf", "allOf", "prefixItems"):
+        for child in node.get(key, []):
+            _prepare_strict_schema(child)
+    if isinstance(node.get("items"), dict):
+        _prepare_strict_schema(node["items"])
 
 
 class OpenAICompatibleLLM(LLM):
@@ -121,12 +138,24 @@ class OpenAICompatibleLLM(LLM):
 
         response_format: Optional[dict[str, Any]] = None
         target_schema = schema or self.response_schema
+        wrap_array = False
         if target_schema:
             json_schema = (
-                target_schema
+                deepcopy(target_schema)
                 if isinstance(target_schema, dict)
                 else TypeAdapter(target_schema).json_schema()
             )
+            wrap_array = json_schema.get("type") == "array"
+            if wrap_array:
+                array_schema = dict(json_schema)
+                definitions = array_schema.pop("$defs", {})
+                json_schema = {"type": "object", "properties": {"items": array_schema},
+                               "required": ["items"], "additionalProperties": False,
+                               "$defs": definitions}
+                messages.insert(0, {"role": "system", "content":
+                                "Return the requested array inside a JSON object under the key items."})
+            if self.strict_schema:
+                _prepare_strict_schema(json_schema)
             schema_name = (
                 target_schema.__name__
                 if isinstance(target_schema, type)
@@ -150,6 +179,14 @@ class OpenAICompatibleLLM(LLM):
                 raise LLMResponseError(
                     f"{self.__class__.__name__} returned no content."
                 )
+            if wrap_array:
+                try:
+                    items = json.loads(text)["items"]
+                    if not isinstance(items, list):
+                        raise TypeError()
+                except (ValueError, KeyError, TypeError) as exc:
+                    raise LLMResponseError("Invalid plan array") from exc
+                return json.dumps(items, ensure_ascii=False)
             return text
         except (TimeoutError, APITimeoutError, httpx.TimeoutException) as error:
             raise ProviderFailure("provider_timeout") from error

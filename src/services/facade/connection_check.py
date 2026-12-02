@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 _TIMEOUT_MS = 10_000
  
 # Provider id -> environment variable with the saved key.
-_ENV_KEYS = {"gemini": "GEMINI_API_KEY"}
+from .settings_store import PROVIDER_ENV_KEYS
 
 def _result(ok: bool, message:  str, latency_ms: int | None) -> dict[str, Any]:
     """Build the response dict that the facade returns to the UI.
@@ -50,13 +50,31 @@ def check_connection(provider: str, api_key: str) -> dict[str, Any]:
         LLMRequestError: The provider failed in an unexpected way.
     """
     provider = (provider or "").strip().lower()
-    env_name = _ENV_KEYS.get(provider)
+    env_name = PROVIDER_ENV_KEYS.get(provider)
     if env_name is None:
         return _result(False, "Невідомий провайдер LLM", None)
     key = (api_key or "").strip() or os.getenv(env_name, "").strip()
     if not key:
         return _result(False, "Введіть API-ключ", None)
-    return _check_gemini(key)
+    if provider == "gemini":
+        return _check_gemini(key)
+    import httpx
+    bases = {"groq": "https://api.groq.com/openai/v1", "cerebras": "https://api.cerebras.ai/v1"}
+    started = time.perf_counter()
+    try:
+        response = httpx.get(bases[provider] + "/models", headers={"Authorization": f"Bearer {key}"},
+                             timeout=_TIMEOUT_MS / 1000)
+    except httpx.TimeoutException:
+        return _result(False, "Час очікування відповіді вичерпано", None)
+    except httpx.TransportError:
+        return _result(False, "Немає з'єднання з інтернетом", None)
+    if response.status_code in (401, 403):
+        return _result(False, "Невірний API-ключ", None)
+    if response.status_code == 429:
+        return _result(False, "Перевищено ліміт запитів. Спробуйте пізніше", None)
+    if not response.is_success:
+        return _result(False, "Сервіс провайдера недоступний", None)
+    return _result(True, "З'єднання встановлено", round((time.perf_counter() - started) * 1000))
 
 
 def _check_gemini(api_key: str) -> dict[str, Any]:

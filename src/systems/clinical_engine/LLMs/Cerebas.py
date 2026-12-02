@@ -3,13 +3,13 @@ from typing import Optional
 from pydantic import BaseModel
 
 from src.schemas import contracts
-from src.systems.clinical_engine.LLMs.OpenAICompatibleLLM import OpenAICompatibleLLM
+from .OpenAICompatible import OpenAICompatibleLLM
 
 
 class Cerebras(OpenAICompatibleLLM):
     def __init__(
         self,
-        model_name: str = "qwen-3-32b",
+        model_name: str = "gpt-oss-120b",
         response_schema: Optional[type[BaseModel]] = contracts.S4Out,
         api_key: Optional[str] = None,
         strict_schema: bool = True,

@@ -133,7 +133,7 @@ def _validate_card_contacts(contacts: dict[str, Any]) -> None:
             raise DoctorInputError("Некоректне значення контактного поля.")
 
 
-def build_default_systems() -> dict[str, Any]:
+def build_default_systems(provider_getter=None) -> dict[str, Any]:
     """Build the real S1-S6 services.
 
     Imports are local so that importing the orchestrator does not load Vosk,
@@ -142,6 +142,7 @@ def build_default_systems() -> dict[str, Any]:
     GEMINI_API_KEY), so a missing value surfaces as a step error, not at start-up.
     """
     systems = {key: _DeferredSystem(key) for key in REQUIRED_SYSTEM_KEYS if key != "s4"}
+    systems["s3"].provider_getter = provider_getter
     systems["s4"] = systems["s3"]
     return systems
 
@@ -150,9 +151,13 @@ class _DeferredSystem:
     def __init__(self, key):
         self.key = key
         self.instance = None
+        self.provider_getter = None
         self.lock = threading.Lock()
 
     def __getattr__(self, method):
+        if self.key == "s3" and self.provider_getter is not None:
+            from src.systems.clinical_engine import ClinicalService
+            return getattr(ClinicalService(provider=self.provider_getter()), method)
         from importlib import import_module
         factories = {
             "s1": ("audio_transcription", "AudioTranscriptionService"),
