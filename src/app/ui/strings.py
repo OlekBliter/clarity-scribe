@@ -347,6 +347,28 @@ SETTINGS_ENCRYPTION_NOTE = (
     "(BitLocker / FileVault) та локальним зберіганням на цьому комп'ютері."
 )
 
+SETTINGS_CARD_BACKUP = "Резервна копія"
+SETTINGS_BACKUP_NOTE = (
+    "Архів містить базу даних і всі аудіозаписи. Він не зашифрований — зберігайте його "
+    "в захищеному місці. API-ключ в архів не потрапляє."
+)
+SETTINGS_EXPORT = "Експортувати дані"
+SETTINGS_IMPORT = "Імпортувати дані"
+SETTINGS_BACKUP_BUSY = "Зачекайте…"
+SETTINGS_EXPORT_DIALOG = "Зберегти резервну копію"
+SETTINGS_IMPORT_DIALOG = "Відкрити резервну копію"
+SETTINGS_BACKUP_FILTER = "Резервна копія ClarityScribe (*.zip)"
+SETTINGS_EXPORT_FILENAME = "clarityscribe-backup-{date}.zip"
+SETTINGS_EXPORT_DONE_FMT = "Експортовано: пацієнтів {patients}, сесій {sessions}"
+SETTINGS_EXPORT_MISSING_FMT = " (без аудіо: {missing})"
+SETTINGS_IMPORT_CONFIRM_TITLE = "Імпортувати дані"
+SETTINGS_IMPORT_CONFIRM_TEXT = (
+    "Усі поточні пацієнти, сесії й аудіо буде замінено даними з архіву. "
+    "Поточні дані буде збережено в окрему теку в каталозі даних."
+)
+SETTINGS_IMPORT_CONFIRM_BUTTON = "Замінити дані"
+SETTINGS_IMPORT_DONE_FMT = "Імпортовано: пацієнтів {patients}, сесій {sessions}"
+
 SETTINGS_RESET = "Скинути до стандартних"
 SETTINGS_SAVE = "Зберегти налаштування"
 SETTINGS_SAVED = "Налаштування збережено"

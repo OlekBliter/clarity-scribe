@@ -385,3 +385,28 @@ class ClarityScribeFacade(ABC):
             FacadeError: "Непідтримуваний провайдер", "Непідтримувана мова",
                 or "Сталася помилка. Спробуйте ще раз" if saving fails.
         """
+
+    # ------------------------------------------------------------------- backup
+
+    @abstractmethod
+    def export_data(self, dest_path: str) -> dict[str, Any]:
+        """Save the database and audio to a ZIP archive at ``dest_path``.
+
+        Returns:
+            ``{"patients": int, "sessions": int, "missing_audio": int, "size_bytes": int}``
+            ``missing_audio`` counts sessions whose WAV file was not found.
+        Raises:
+            FacadeError: "Дочекайтеся завершення обробки запису",
+                "Недоступно в демо-режимі", or the generic error if writing fails.
+        """
+
+    @abstractmethod
+    def import_data(self, src_path: str) -> dict[str, Any]:
+        """Replace the current data with the archive; old data goes to ``.pre-import-*``.
+
+        Returns:
+            ``{"patients": int, "sessions": int, "backup_dir": str}``
+        Raises:
+            FacadeError: "Дочекайтеся завершення обробки запису",
+                "Файл не є резервною копією ClarityScribe", "Недоступно в демо-режимі".
+        """
