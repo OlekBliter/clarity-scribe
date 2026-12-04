@@ -349,11 +349,15 @@ SETTINGS_ENCRYPTION_NOTE = (
 
 SETTINGS_CARD_BACKUP = "Резервна копія"
 SETTINGS_BACKUP_NOTE = (
-    "Архів містить базу даних і всі аудіозаписи. Він не зашифрований — зберігайте його "
+    "Архів не зашифрований і містить персональні дані пацієнтів — зберігайте його "
     "в захищеному місці. API-ключ в архів не потрапляє."
 )
-SETTINGS_EXPORT = "Експортувати дані"
-SETTINGS_IMPORT = "Імпортувати дані"
+SETTINGS_EXPORT_TITLE = "Експорт даних"
+SETTINGS_EXPORT_HINT = "База даних і всі аудіозаписи в одному ZIP-файлі"
+SETTINGS_IMPORT_TITLE = "Імпорт даних"
+SETTINGS_IMPORT_HINT = "Відновлення з резервної копії ClarityScribe"
+SETTINGS_EXPORT = "Експортувати"
+SETTINGS_IMPORT = "Вибрати файл…"
 SETTINGS_BACKUP_BUSY = "Зачекайте…"
 SETTINGS_EXPORT_DIALOG = "Зберегти резервну копію"
 SETTINGS_IMPORT_DIALOG = "Відкрити резервну копію"
@@ -361,12 +365,18 @@ SETTINGS_BACKUP_FILTER = "Резервна копія ClarityScribe (*.zip)"
 SETTINGS_EXPORT_FILENAME = "clarityscribe-backup-{date}.zip"
 SETTINGS_EXPORT_DONE_FMT = "Експортовано: пацієнтів {patients}, сесій {sessions}"
 SETTINGS_EXPORT_MISSING_FMT = " (без аудіо: {missing})"
-SETTINGS_IMPORT_CONFIRM_TITLE = "Імпортувати дані"
-SETTINGS_IMPORT_CONFIRM_TEXT = (
-    "Усі поточні пацієнти, сесії й аудіо буде замінено даними з архіву. "
-    "Поточні дані буде збережено в окрему теку в каталозі даних."
+SETTINGS_IMPORT_CONFIRM_TITLE = "Замінити всі дані?"
+SETTINGS_IMPORT_CONFIRM_LEAD = "Дані з цього архіву повністю замінять поточних пацієнтів, сесії та аудіо."
+SETTINGS_IMPORT_FILE_META_FMT = "{size} · створено {date}"
+SETTINGS_IMPORT_FILE_COUNTS_FMT = "Пацієнтів: {patients} · сесій: {sessions}"
+# (гліф, текст): remove — що зникне, check — що збережеться
+SETTINGS_IMPORT_POINTS = (
+    ("remove", "Поточні пацієнти, сесії й аудіо зникнуть із застосунку"),
+    ("check", "Їхню копію буде збережено в теці .pre-import у каталозі даних"),
+    ("check", "API-ключ і налаштування не зміняться"),
 )
 SETTINGS_IMPORT_CONFIRM_BUTTON = "Замінити дані"
+SETTINGS_SIZE_UNITS = ("Б", "КБ", "МБ", "ГБ")
 SETTINGS_IMPORT_DONE_FMT = "Імпортовано: пацієнтів {patients}, сесій {sessions}"
 
 SETTINGS_RESET = "Скинути до стандартних"

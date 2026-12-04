@@ -18,9 +18,10 @@ import shutil
 import sqlite3
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Iterator
 
 FORMAT_NAME = "clarityscribe-backup"
 FORMAT_VERSION = 1
@@ -139,6 +140,33 @@ def _collect_audio(snapshot: Path, data_dir: Path) -> tuple[list[tuple[str, Path
 
 # ------------------------------------------------------------------ import
 
+def inspect_backup(src_zip: Path) -> dict[str, Any]:
+    """Check that ``src_zip`` is a valid backup without touching the current data.
+
+    Validates the archive structure, the manifest, every path and the database
+    (extracted alone to a temporary directory). Audio is not extracted, so this
+    is fast enough to run before asking the doctor to confirm the import.
+
+    Returns:
+        ``{"patients": int, "sessions": int, "created_at": str | None, "size_bytes": int}``
+    """
+    src_zip = Path(src_zip)
+    with _open_backup(src_zip) as (archive, manifest, _members):
+        with tempfile.TemporaryDirectory(prefix="clarityscribe-inspect-") as tmp:
+            try:
+                archive.extract(_DB_ARCNAME, tmp)
+            except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError) as exc:
+                raise BackupError("Файл не є резервною копією ClarityScribe") from exc
+            patients, sessions = _validate_database(Path(tmp) / _DB_ARCNAME)
+    created_at = manifest.get("created_at")
+    return {
+        "patients": patients,
+        "sessions": sessions,
+        "created_at": created_at if isinstance(created_at, str) else None,
+        "size_bytes": src_zip.stat().st_size,
+    }
+
+
 def import_backup(src_zip: Path, data_dir: Path, db_path: Path) -> dict[str, Any]:
     """Replace the current database and audio with the archive contents.
 
@@ -161,43 +189,56 @@ def import_backup(src_zip: Path, data_dir: Path, db_path: Path) -> dict[str, Any
     return {"patients": patients, "sessions": sessions, "backup_dir": str(backup_dir)}
 
 
-def _extract_validated(src_zip: Path, staging: Path) -> None:
+@contextmanager
+def _open_backup(src_zip: Path) -> Iterator[tuple[zipfile.ZipFile, dict, list[zipfile.ZipInfo]]]:
+    """Open the archive and check its structure, manifest and member paths.
+
+    Yields ``(archive, manifest, members)``; ``members`` excludes directories.
+    """
     not_backup = BackupError("Файл не є резервною копією ClarityScribe")
     if not zipfile.is_zipfile(src_zip):
         raise not_backup
     try:
-        with zipfile.ZipFile(src_zip) as archive:
-            names = archive.namelist()
-            if _MANIFEST not in names or _DB_ARCNAME not in names:
-                raise not_backup
-            try:
-                manifest = json.loads(archive.read(_MANIFEST).decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise not_backup from exc
-            if not isinstance(manifest, dict) or manifest.get("format") != FORMAT_NAME:
-                raise not_backup
-            if manifest.get("version") != FORMAT_VERSION:
-                raise BackupError("Непідтримувана версія резервної копії")
+        archive = zipfile.ZipFile(src_zip)
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError) as exc:
+        raise not_backup from exc
+    with archive:
+        names = archive.namelist()
+        if _MANIFEST not in names or _DB_ARCNAME not in names:
+            raise not_backup
+        try:
+            manifest = json.loads(archive.read(_MANIFEST).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError, zipfile.BadZipFile) as exc:
+            raise not_backup from exc
+        if not isinstance(manifest, dict) or manifest.get("format") != FORMAT_NAME:
+            raise not_backup
+        if manifest.get("version") != FORMAT_VERSION:
+            raise BackupError("Непідтримувана версія резервної копії")
 
-            members = []
-            for info in archive.infolist():
-                if info.is_dir():
-                    continue
-                name = info.filename
-                if name not in (_MANIFEST, _DB_ARCNAME) and not name.startswith(_AUDIO_PREFIX):
-                    raise not_backup
-                if not _is_safe_member(name):
-                    raise BackupError("Архів містить небезпечні шляхи")
-                members.append(info)
+        members = []
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename
+            if name not in (_MANIFEST, _DB_ARCNAME) and not name.startswith(_AUDIO_PREFIX):
+                raise not_backup
+            if not _is_safe_member(name):
+                raise BackupError("Архів містить небезпечні шляхи")
+            members.append(info)
+        yield archive, manifest, members
 
-            staging.mkdir(parents=True)
-            needed = sum(info.file_size for info in members)
-            if shutil.disk_usage(staging).free < needed * 1.1:
-                raise BackupError("Недостатньо місця на диску для імпорту")
+
+def _extract_validated(src_zip: Path, staging: Path) -> None:
+    with _open_backup(src_zip) as (archive, _manifest, members):
+        staging.mkdir(parents=True)
+        needed = sum(info.file_size for info in members)
+        if shutil.disk_usage(staging).free < needed * 1.1:
+            raise BackupError("Недостатньо місця на диску для імпорту")
+        try:
             for info in members:
                 archive.extract(info, staging)
-    except (zipfile.BadZipFile, zipfile.LargeZipFile) as exc:
-        raise not_backup from exc
+        except (zipfile.BadZipFile, zipfile.LargeZipFile) as exc:
+            raise BackupError("Файл не є резервною копією ClarityScribe") from exc
 
 
 def _validate_database(staged_db: Path) -> tuple[int, int]:

@@ -401,6 +401,22 @@ class ClarityScribeFacade(ABC):
         """
 
     @abstractmethod
+    def inspect_backup(self, src_path: str) -> dict[str, Any]:
+        """Check that ``src_path`` is a ClarityScribe backup; changes nothing.
+
+        Called before the import confirmation, so a wrong file is reported
+        before the doctor is asked to replace the data.
+
+        Returns:
+            ``{"patients": int, "sessions": int, "created_at": str | None, "size_bytes": int}``
+            ``created_at`` is the ISO time from the archive manifest, if present.
+        Raises:
+            FacadeError: "Файл не є резервною копією ClarityScribe",
+                "Непідтримувана версія резервної копії",
+                "База даних у резервній копії пошкоджена", "Недоступно в демо-режимі".
+        """
+
+    @abstractmethod
     def import_data(self, src_path: str) -> dict[str, Any]:
         """Replace the current data with the archive; old data goes to ``.pre-import-*``.
 

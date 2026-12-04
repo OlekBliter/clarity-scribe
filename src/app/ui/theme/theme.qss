@@ -768,6 +768,61 @@ QLabel#DynamicsPointBubble {
 /* ===================================================================
    16. ЗОНА: НОВИЙ ПАЦІЄНТ, НАЛАШТУВАННЯ, АРХІВ       (Вероніка)
    =================================================================== */
+/* Налаштування → «Резервна копія»: рядки дій */
+QFrame#BackupRow {
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+}
+QFrame#BackupRow:hover { border-color: #0D9488; }  /* як QFrame#PatientCard:hover */
+
+QLabel#BackupRowTitle { font-size: 14px; font-weight: 600; color: #0F172A; }
+QLabel#BackupRowHint { font-size: 12px; color: #64748B; }
+
+/* Гліфи: color = колір лінії, background = кружечок */
+QLabel#BackupGlyph { background: transparent; color: #64748B; }
+QLabel#BackupGlyph[kind="export"]  { background-color: #CCFBF1; color: #0F766E; border-radius: 20px; }
+QLabel#BackupGlyph[kind="import"]  { background-color: #DBEAFE; color: #1D4ED8; border-radius: 20px; }
+QLabel#BackupGlyph[kind="file"]    { background-color: #F1F5F9; color: #475569; border-radius: 20px; }
+QLabel#BackupGlyph[kind="warning"] { background-color: #FEF3C7; color: #D97706; border-radius: 28px; }
+QLabel#BackupGlyph[kind="check"]   { color: #0D9488; }
+QLabel#BackupGlyph[kind="remove"]  { color: #DC2626; }
+
+QFrame#BackupNote { background-color: #F8FAFC; border-radius: 8px; }
+QLabel#BackupNoteText { font-size: 12px; color: #64748B; }
+
+/* Діалог підтвердження імпорту: затемнення під карткою + картка */
+QDialog#ImportBackdrop { background-color: rgba(15, 23, 42, 110); }
+QFrame#ImportCard {
+    background-color: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 14px;
+}
+QLabel#ImportDialogTitle { font-size: 18px; font-weight: 700; color: #0F172A; }
+QLabel#ImportDialogLead { font-size: 14px; color: #475569; }
+QFrame#ImportFile {
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+}
+QLabel#ImportFileName { font-weight: 600; color: #0F172A; }
+QFrame#ImportPoints {
+    background-color: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: 10px;
+}
+QLabel#ImportPointText { font-size: 13px; color: #334155; }
+
+QPushButton#DangerSolidButton {
+    background-color: #DC2626;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-weight: 600;
+}
+QPushButton#DangerSolidButton:hover { background-color: #B91C1C; }
+QPushButton#DangerSolidButton:pressed { background-color: #991B1B; }
 
 
 /* ===================================================================

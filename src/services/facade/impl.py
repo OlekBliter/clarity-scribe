@@ -528,6 +528,14 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
                 raise FacadeError(str(exc)) from exc
 
     @_guard
+    def inspect_backup(self, src_path: str) -> dict[str, Any]:
+        """Validate the archive and read its counts; the current data is not touched."""
+        try:
+            return backup.inspect_backup(Path(src_path))
+        except backup.BackupError as exc:
+            raise FacadeError(str(exc)) from exc
+
+    @_guard
     def import_data(self, src_path: str) -> dict[str, Any]:
         """Replace the database and audio with the archive; see ``backup.import_backup``."""
         with self._o.exclusive():

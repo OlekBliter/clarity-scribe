@@ -841,6 +841,10 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
         """The demo keeps data in memory only, so there is nothing to export."""
         raise FacadeError("Недоступно в демо-режимі")
 
+    def inspect_backup(self, src_path: str) -> dict[str, Any]:
+        """The demo never imports, so the file is not even opened."""
+        raise FacadeError("Недоступно в демо-режимі")
+
     def import_data(self, src_path: str) -> dict[str, Any]:
         """The demo never touches the real data directory."""
         raise FacadeError("Недоступно в демо-режимі")

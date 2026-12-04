@@ -34,7 +34,11 @@ from src.app.ui.router import Route
 from src.app.ui.screens.base import BaseScreen
 from src.app.ui.widgets.badge import Badge
 from src.app.ui.widgets.buttons import outline_button, primary_button, secondary_button
-from src.app.ui.widgets.confirm import ask_confirm
+from src.app.ui.screens.settings.backup_widgets import (
+    BackupActionRow,
+    backup_note,
+    confirm_import,
+)
 
 
 
@@ -256,21 +260,19 @@ class SettingsScreen(BaseScreen):
         title.setObjectName("CardTitle")
         layout.addWidget(title)
 
-        buttons = QHBoxLayout()
-        buttons.setSpacing(metrics.SPACING)
-        self._export_btn = outline_button(strings.SETTINGS_EXPORT)
+        export_row = BackupActionRow("export", strings.SETTINGS_EXPORT_TITLE,
+                                     strings.SETTINGS_EXPORT_HINT, strings.SETTINGS_EXPORT)
+        self._export_btn = export_row.button
         self._export_btn.clicked.connect(self._on_export)
-        buttons.addWidget(self._export_btn)
-        self._import_btn = outline_button(strings.SETTINGS_IMPORT)
-        self._import_btn.clicked.connect(self._on_import)
-        buttons.addWidget(self._import_btn)
-        buttons.addStretch(1)
-        layout.addLayout(buttons)
+        layout.addWidget(export_row)
 
-        note = QLabel(strings.SETTINGS_BACKUP_NOTE)
-        note.setObjectName("Muted")
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        import_row = BackupActionRow("import", strings.SETTINGS_IMPORT_TITLE,
+                                     strings.SETTINGS_IMPORT_HINT, strings.SETTINGS_IMPORT)
+        self._import_btn = import_row.button
+        self._import_btn.clicked.connect(self._on_import)
+        layout.addWidget(import_row)
+
+        layout.addWidget(backup_note())
 
         return card
 
@@ -378,9 +380,15 @@ class SettingsScreen(BaseScreen):
             self, strings.SETTINGS_IMPORT_DIALOG, str(Path.home()), strings.SETTINGS_BACKUP_FILTER)
         if not path:
             return
-        if not ask_confirm(self, strings.SETTINGS_IMPORT_CONFIRM_TITLE,
-                           strings.SETTINGS_IMPORT_CONFIRM_TEXT,
-                           strings.SETTINGS_IMPORT_CONFIRM_BUTTON):
+        # Спершу перевіряємо файл: чужий ZIP відхиляється ще до питання про заміну даних.
+        self._set_backup_busy(True, self._import_btn)
+        self.call(self.facade.inspect_backup, path,
+                  on_success=lambda info: self._confirm_import(path, info),
+                  on_error=self._on_backup_error)
+
+    def _confirm_import(self, path: str, info: dict) -> None:
+        self._set_backup_busy(False)
+        if not confirm_import(self, path, info):
             return
         self._set_backup_busy(True, self._import_btn)
         self.call(self.facade.import_data, path,
