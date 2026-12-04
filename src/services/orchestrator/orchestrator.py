@@ -613,6 +613,19 @@ class Orchestrator:
             self._processing_session = None
             self._pipeline_lock.release()
 
+    @contextmanager
+    def exclusive(self) -> Iterator[None]:
+        """Block processing and session changes while all data is exported or replaced.
+
+        Raises DoctorInputError if a recording is being processed or a session
+        is busy. Other threads that try to claim a session wait until the block ends.
+        """
+        with self._single_operation():
+            with self._busy_lock:
+                if self._busy_sessions:
+                    raise DoctorInputError("Дочекайтеся завершення обробки запису.")
+                yield
+
     def register_session(
         self,
         patient_id: str,

@@ -385,3 +385,44 @@ class ClarityScribeFacade(ABC):
             FacadeError: "Непідтримуваний провайдер", "Непідтримувана мова",
                 or "Сталася помилка. Спробуйте ще раз" if saving fails.
         """
+
+    # ------------------------------------------------------------------- backup
+
+    @abstractmethod
+    def export_data(self, dest_path: str) -> dict[str, Any]:
+        """Save the database and audio to a ZIP archive at ``dest_path``.
+
+        Returns:
+            ``{"patients": int, "sessions": int, "missing_audio": int, "size_bytes": int}``
+            ``missing_audio`` counts sessions whose WAV file was not found.
+        Raises:
+            FacadeError: "Дочекайтеся завершення обробки запису",
+                "Недоступно в демо-режимі", or the generic error if writing fails.
+        """
+
+    @abstractmethod
+    def inspect_backup(self, src_path: str) -> dict[str, Any]:
+        """Check that ``src_path`` is a ClarityScribe backup; changes nothing.
+
+        Called before the import confirmation, so a wrong file is reported
+        before the doctor is asked to replace the data.
+
+        Returns:
+            ``{"patients": int, "sessions": int, "created_at": str | None, "size_bytes": int}``
+            ``created_at`` is the ISO time from the archive manifest, if present.
+        Raises:
+            FacadeError: "Файл не є резервною копією ClarityScribe",
+                "Непідтримувана версія резервної копії",
+                "База даних у резервній копії пошкоджена", "Недоступно в демо-режимі".
+        """
+
+    @abstractmethod
+    def import_data(self, src_path: str) -> dict[str, Any]:
+        """Replace the current data with the archive; old data goes to ``.pre-import-*``.
+
+        Returns:
+            ``{"patients": int, "sessions": int, "backup_dir": str}``
+        Raises:
+            FacadeError: "Дочекайтеся завершення обробки запису",
+                "Файл не є резервною копією ClarityScribe", "Недоступно в демо-режимі".
+        """

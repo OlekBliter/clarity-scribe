@@ -42,7 +42,7 @@ from src.database.exceptions import RepositoryError
 from src.services.orchestrator.errors import AudioCleanupPending, DoctorInputError, StepFailedError
 from src.systems.longitudinal.exceptions import LongitudinalError
 from src.services.orchestrator.state import patient_badge, session_badge
-from . import settings_store
+from . import backup, settings_store
 from .views import build_soap_view, build_card_view
 from .registry import (
     mmss, 
@@ -530,3 +530,34 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
             "language": language,
             "llm_provider": llm_provider,
         }, (api_key or "").strip() or None)
+
+    # -------------------------------------------------------------------- backup
+
+    @_guard
+    def export_data(self, dest_path: str) -> dict[str, Any]:
+        """Write the database and audio to a ZIP; processing is blocked meanwhile."""
+        with self._o.exclusive():
+            try:
+                return backup.export_backup(self._db.db_path, Path(self._o.data_dir), Path(dest_path))
+            except backup.BackupError as exc:
+                raise FacadeError(str(exc)) from exc
+
+    @_guard
+    def inspect_backup(self, src_path: str) -> dict[str, Any]:
+        """Validate the archive and read its counts; the current data is not touched."""
+        try:
+            return backup.inspect_backup(Path(src_path))
+        except backup.BackupError as exc:
+            raise FacadeError(str(exc)) from exc
+
+    @_guard
+    def import_data(self, src_path: str) -> dict[str, Any]:
+        """Replace the database and audio with the archive; see ``backup.import_backup``."""
+        with self._o.exclusive():
+            try:
+                result = backup.import_backup(Path(src_path), Path(self._o.data_dir), self._db.db_path)
+            except backup.BackupError as exc:
+                raise FacadeError(str(exc)) from exc
+            self._db.init_schema()  # adds tables missing from older archives
+        self._o.retry_audio_cleanup()
+        return result

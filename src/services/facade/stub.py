@@ -834,3 +834,17 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             if (api_key or "").strip():
                 self._saved_providers.add(llm_provider)
             self._settings["has_api_key"] = llm_provider in self._saved_providers
+
+    # -------------------------------------------------------------------- backup
+
+    def export_data(self, dest_path: str) -> dict[str, Any]:
+        """The demo keeps data in memory only, so there is nothing to export."""
+        raise FacadeError("Недоступно в демо-режимі")
+
+    def inspect_backup(self, src_path: str) -> dict[str, Any]:
+        """The demo never imports, so the file is not even opened."""
+        raise FacadeError("Недоступно в демо-режимі")
+
+    def import_data(self, src_path: str) -> dict[str, Any]:
+        """The demo never touches the real data directory."""
+        raise FacadeError("Недоступно в демо-режимі")

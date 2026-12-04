@@ -4,11 +4,13 @@
   get_settings()                                     поточні значення, шляхи, чи є ключ
   save_settings(channels_swapped, language, llm_provider, api_key)
   test_llm_connection(provider, api_key)             у фоні, ~10 с
+  export_data(dest_path) / import_data(src_path)     резервна копія БД + аудіо, у фоні
 
 Параметри відкриття: див. on_open у README_UI.md (розділ "Маршрути").
 """
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -27,9 +30,15 @@ from PySide6.QtWidgets import (
 
 from src.app.ui import metrics, strings
 from src.app.ui.qt_helpers import fit_combo_popup
+from src.app.ui.router import Route
 from src.app.ui.screens.base import BaseScreen
 from src.app.ui.widgets.badge import Badge
 from src.app.ui.widgets.buttons import outline_button, primary_button, secondary_button
+from src.app.ui.screens.settings.backup_widgets import (
+    BackupActionRow,
+    backup_note,
+    confirm_import,
+)
 
 
 
@@ -60,6 +69,7 @@ class SettingsScreen(BaseScreen):
         content.addWidget(self._build_audio_card())
         content.addWidget(self._build_privacy_card())
         content.addWidget(self._build_storage_card())
+        content.addWidget(self._build_backup_card())
 
         holder = QWidget()
         holder.setLayout(content)
@@ -232,6 +242,33 @@ class SettingsScreen(BaseScreen):
 
         return card
 
+    def _build_backup_card(self) -> QFrame:
+        card = QFrame()
+        card.setObjectName("Card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
+        layout.setSpacing(metrics.SPACING)
+
+        title = QLabel(strings.SETTINGS_CARD_BACKUP)
+        title.setObjectName("CardTitle")
+        layout.addWidget(title)
+
+        export_row = BackupActionRow("export", strings.SETTINGS_EXPORT_TITLE,
+                                     strings.SETTINGS_EXPORT_HINT, strings.SETTINGS_EXPORT)
+        self._export_btn = export_row.button
+        self._export_btn.clicked.connect(self._on_export)
+        layout.addWidget(export_row)
+
+        import_row = BackupActionRow("import", strings.SETTINGS_IMPORT_TITLE,
+                                     strings.SETTINGS_IMPORT_HINT, strings.SETTINGS_IMPORT)
+        self._import_btn = import_row.button
+        self._import_btn.clicked.connect(self._on_import)
+        layout.addWidget(import_row)
+
+        layout.addWidget(backup_note())
+
+        return card
+
     def _update_channel_badges(self) -> None:
         if self._channels_swapped:
             ch0_role, ch0_variant = strings.SETTINGS_ROLE_PATIENT, "neutral"
@@ -299,4 +336,62 @@ class SettingsScreen(BaseScreen):
 
     def _on_save_error(self, exc: BaseException) -> None:
         self._save_btn.setEnabled(True)
+        self._default_error(exc)
+
+    # ------------------------------------------------------------------ backup
+
+    def _set_backup_busy(self, busy: bool, button=None) -> None:
+        """Вимикає обидві кнопки на час операції; на натиснутій пише «Зачекайте…»."""
+        self._export_btn.setEnabled(not busy)
+        self._import_btn.setEnabled(not busy)
+        self._export_btn.setText(strings.SETTINGS_EXPORT)
+        self._import_btn.setText(strings.SETTINGS_IMPORT)
+        if busy and button is not None:
+            button.setText(strings.SETTINGS_BACKUP_BUSY)
+
+    def _on_export(self) -> None:
+        default = Path.home() / strings.SETTINGS_EXPORT_FILENAME.format(date=date.today().isoformat())
+        path, _ = QFileDialog.getSaveFileName(
+            self, strings.SETTINGS_EXPORT_DIALOG, str(default), strings.SETTINGS_BACKUP_FILTER)
+        if not path:
+            return
+        if not path.lower().endswith(".zip"):
+            path += ".zip"
+        self._set_backup_busy(True, self._export_btn)
+        self.call(self.facade.export_data, path,
+                  on_success=self._on_exported, on_error=self._on_backup_error)
+
+    def _on_exported(self, result: dict) -> None:
+        self._set_backup_busy(False)
+        text = strings.SETTINGS_EXPORT_DONE_FMT.format(**result)
+        if result.get("missing_audio"):
+            text += strings.SETTINGS_EXPORT_MISSING_FMT.format(missing=result["missing_audio"])
+        self.window().toast.show_message(text)
+
+    def _on_import(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, strings.SETTINGS_IMPORT_DIALOG, str(Path.home()), strings.SETTINGS_BACKUP_FILTER)
+        if not path:
+            return
+        # Спершу перевіряємо файл: чужий ZIP відхиляється ще до питання про заміну даних.
+        self._set_backup_busy(True, self._import_btn)
+        self.call(self.facade.inspect_backup, path,
+                  on_success=lambda info: self._confirm_import(path, info),
+                  on_error=self._on_backup_error)
+
+    def _confirm_import(self, path: str, info: dict) -> None:
+        self._set_backup_busy(False)
+        if not confirm_import(self, path, info):
+            return
+        self._set_backup_busy(True, self._import_btn)
+        self.call(self.facade.import_data, path,
+                  on_success=self._on_imported, on_error=self._on_backup_error)
+
+    def _on_imported(self, result: dict) -> None:
+        self._set_backup_busy(False)
+        self.window().toast.show_message(strings.SETTINGS_IMPORT_DONE_FMT.format(**result))
+        self.router.go_root(Route.PATIENTS)  # скидає історію: екрани перечитають нові дані
+
+    def _on_backup_error(self, exc: BaseException) -> None:
+        self._set_backup_busy(False)
         self._default_error(exc)
