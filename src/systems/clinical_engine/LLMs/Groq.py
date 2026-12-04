@@ -3,7 +3,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from src.schemas import contracts
-from .OpenAICompatible import OpenAICompatibleLLM
+from src.systems.clinical_engine.LLMs.OpenAICompatibleLLM import OpenAICompatibleLLM
 
 
 class Groq(OpenAICompatibleLLM):

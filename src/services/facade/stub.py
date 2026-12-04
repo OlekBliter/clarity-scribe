@@ -115,7 +115,7 @@ _SOAP_SEED = {
         ("Розглянути щоденний самоконтроль настрою та сну", "recommended"),
     ),
 }
-_LLM_PROVIDERS = ("gemini", "groq", "cerebras")
+_LLM_PROVIDERS = ("gemini", "groq", "cerebras", "openai")
 _LANGUAGES = ("uk",)
 # Fake paths shown on the Settings screen (the stub has no data directory).
 _STUB_DB_PATH = "C:/Users/demo/AppData/Roaming/clarityscribe/clarityscribe.db"

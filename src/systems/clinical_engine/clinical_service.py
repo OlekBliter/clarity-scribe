@@ -17,6 +17,13 @@ class ClinicalService:
             if provider == "gemini":
                 from .LLMs.Gemini import Gemini
                 llm = Gemini()
+            elif provider == "openai":
+                from .LLMs.OpenAICompatible import OpenAICompatibleLLM
+                llm = OpenAICompatibleLLM(
+                    model_name="gpt-4.1-mini",
+                    base_url="https://api.openai.com/v1",
+                    api_key_env_var="OPENAI_API_KEY",
+                )
             elif provider == "groq":
                 from .LLMs.Groq import Groq
                 llm = Groq()

@@ -59,7 +59,7 @@ def check_connection(provider: str, api_key: str) -> dict[str, Any]:
     if provider == "gemini":
         return _check_gemini(key)
     import httpx
-    bases = {"groq": "https://api.groq.com/openai/v1", "cerebras": "https://api.cerebras.ai/v1"}
+    bases = {"groq": "https://api.groq.com/openai/v1", "cerebras": "https://api.cerebras.ai/v1", "openai": "https://api.openai.com/v1"}
     started = time.perf_counter()
     try:
         response = httpx.get(bases[provider] + "/models", headers={"Authorization": f"Bearer {key}"},
