@@ -774,7 +774,6 @@ QFrame#BackupRow {
     border: 1px solid #E2E8F0;
     border-radius: 10px;
 }
-QFrame#BackupRow:hover { border-color: #0D9488; }  /* як QFrame#PatientCard:hover */
 
 QLabel#BackupRowTitle { font-size: 14px; font-weight: 600; color: #0F172A; }
 QLabel#BackupRowHint { font-size: 12px; color: #64748B; }
