@@ -160,7 +160,7 @@ MEDCARD_TITLE = 'Медкартка першого прийому • {date}'
 MEDCARD_BREADCRUMB = 'Медкартка'
 MEDCARD_EXPORT = 'Експорт медкартки'
 MEDCARD_SOON = 'Скоро'
-MEDCARD_CONFIRM_APPROVE = "Підтвердити медкартку? Після цього вона буде доступна лише для читання."
+MEDCARD_CONFIRM_APPROVE = "Підтвердити медкартку? За потреби ви зможете відредагувати її пізніше."
 MEDCARD_SAVED = "Збережено"
 MEDCARD_NO_EDITS = "Спочатку внесіть правки."
 MEDCARD_SAVE = 'Зберегти правки'
@@ -483,6 +483,7 @@ DYNAMICS_RANGE = "{first}–{last}"
 DYNAMICS_WINDOW_NOTE = "На графіках показано останні {count} сесій"
 DYNAMICS_EXPAND = "Показати всі сесії"
 TREND_HISTORY_CLOSE = "Закрити"
+MEDCARD_EDIT = "Редагувати"
 
 # --- Вхід за паролем ---
 AUTH_CREATE_TITLE = "Створіть пароль"

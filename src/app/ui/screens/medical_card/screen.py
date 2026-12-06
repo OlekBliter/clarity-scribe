@@ -39,6 +39,7 @@ class MedicalCardScreen(BaseScreen):
         self._source_edits = {}
         self._panels = []
         self._data = None
+        self._editing_approved = False
         root = QVBoxLayout(self)
         root.setContentsMargins(*(metrics.CONTENT_MARGIN,) * 4)
         root.setSpacing(metrics.SPACING)
@@ -72,14 +73,49 @@ class MedicalCardScreen(BaseScreen):
         root.addWidget(self._scroll, 1)
         footer = QHBoxLayout()
         footer.addStretch()
+        self.edit = outline_button(S.MEDCARD_EDIT)
+        self.cancel = outline_button(S.CANCEL)
         self.save = outline_button(S.MEDCARD_SAVE)
         self.save.setObjectName("SessionSave")
         self.approve = primary_button(S.MEDCARD_APPROVE)
+        self.edit.clicked.connect(self._start_edit)
+        self.cancel.clicked.connect(self._cancel_edit)
         self.save.clicked.connect(lambda: self._submit(False))
         self.approve.clicked.connect(lambda: self._submit(True))
+        footer.addWidget(self.edit)
+        footer.addWidget(self.cancel)
         footer.addWidget(self.save)
         footer.addWidget(self.approve)
         root.addLayout(footer)
+
+    def _is_editable(self, data: dict | None = None) -> bool:
+        target = self._data if data is None else data
+        if not target:
+            return False
+        return bool(target.get("editable") or self._editing_approved)
+
+    def _start_edit(self) -> None:
+        if self._busy or not self._data or self._data["editable"]:
+            return
+        for panel in list(reversed(self._panels)):
+            panel.discard()
+        self._editing_approved = True
+        self.review_started_at = datetime.now()
+        position = self._scroll.verticalScrollBar().value()
+        self._render_current(self._original, self._request_id)
+        self._scroll.verticalScrollBar().setValue(position)
+
+    def _cancel_edit(self) -> None:
+        if self._busy or not self._editing_approved:
+            return
+        for panel in list(reversed(self._panels)):
+            panel.discard()
+        self._drafts.clear()
+        self._source_edits.clear()
+        self._editing_approved = False
+        position = self._scroll.verticalScrollBar().value()
+        self._render_current(self._original, self._request_id)
+        self._scroll.verticalScrollBar().setValue(position)
 
     def on_open(self, **params: Any) -> None:
         for panel in list(reversed(self._panels)):
@@ -88,9 +124,12 @@ class MedicalCardScreen(BaseScreen):
         self._data = None
         self._drafts.clear()
         self._source_edits.clear()
+        self._editing_approved = False
         self.review_started_at = datetime.now()
         self._busy = False
         self._original = None
+        self.edit.hide()
+        self.cancel.hide()
         self.save.hide()
         self.approve.hide()
         self._scroll.setEnabled(True)
@@ -122,8 +161,9 @@ class MedicalCardScreen(BaseScreen):
         self._original = data
         self._data = deepcopy(data)
         data = self._data
+        editable = self._is_editable(data)
         draft = self._drafts
-        if data["editable"]:
+        if editable:
             for field in data["fields"]:
                 if field["field_id"] in self._source_edits:
                     field["sources"] = deepcopy(self._source_edits[field["field_id"]])
@@ -181,7 +221,7 @@ class MedicalCardScreen(BaseScreen):
                     used.update(field_ids)
                     if not entries:
                         continue
-                    widget = CardBlock(S.MEDCARD_BLOCKS[block], entries, data["editable"], holder)
+                    widget = CardBlock(S.MEDCARD_BLOCKS[block], entries, editable, holder)
                     self.editors.update(widget.editors)
                 widget.open_requested.connect(self._open_block)
                 widget.source_requested.connect(self._open_source)
@@ -191,7 +231,7 @@ class MedicalCardScreen(BaseScreen):
             columns.addWidget(holder, 1)
         remaining = [field for key, field in fields.items() if key not in used]
         if remaining:
-            extra = CardBlock(S.MEDCARD_EXTRA, remaining, data["editable"], content)
+            extra = CardBlock(S.MEDCARD_EXTRA, remaining, editable, content)
             extra.open_requested.connect(self._open_block)
             extra.source_requested.connect(self._open_source)
             extra.source_removed.connect(self._remove_source)
@@ -241,7 +281,7 @@ class MedicalCardScreen(BaseScreen):
             fields = [dict(field, title=S.MEDCARD_FIELDS.get(field["field_id"], field["field_id"]))
                       for field in block.fields]
         origin = QRect(block.mapTo(self, block.rect().topLeft()), block.size())
-        panel = CardPanel(self, block.title, fields, self._data["editable"],
+        panel = CardPanel(self, block.title, fields, self._is_editable(),
                           self._apply_changes, origin)
         self._panels.append(panel)
 
@@ -267,16 +307,24 @@ class MedicalCardScreen(BaseScreen):
 
     def _update_actions(self):
         self.export.setEnabled(bool(self._data) and not self._busy)
-        editable = bool(self._data and self._data["editable"])
+        is_draft = bool(self._data and self._data["editable"])
+        editable = self._is_editable()
+        can_edit_approved = bool(self._data and not is_draft and not self._editing_approved)
+        self.edit.setVisible(can_edit_approved)
+        self.cancel.setVisible(self._editing_approved)
         self.save.setVisible(editable)
-        self.approve.setVisible(editable)
+        self.approve.setVisible(is_draft)
+        self.edit.setEnabled(not self._busy)
+        self.cancel.setEnabled(not self._busy)
         self.save.setEnabled(not self._busy)
         self.approve.setEnabled(not self._busy)
         self._scroll.setEnabled(not self._busy)
         set_variant(self.save, "dirty" if self._drafts or self._source_edits else "clean")
 
     def _submit(self, approve: bool):
-        if self._busy or self._panels or not self._data or not self._data["editable"]:
+        if self._busy or self._panels or not self._data or not self._is_editable():
+            return
+        if approve and not self._data["editable"]:
             return
         toast = self.window().toast.show_message
         if not approve and not (self._drafts or self._source_edits):
@@ -284,7 +332,7 @@ class MedicalCardScreen(BaseScreen):
             return
         edits = [{"path": key, "new_value": value} for key, value in self._drafts.items()
                  if not key.startswith("contacts.")]
-        contacts = {k.split(".", 1)[1]: v for k, v in self._drafts.items() if k.startswith("contacts.")}
+        contacts = {k.split(".", 1)[1]: v for k, value in self._drafts.items() if k.startswith("contacts.")}
         evidence = {key: [s["segment_id"] for s in sources] for key, sources in self._source_edits.items()}
         action = self.facade.approve_card if approve else self.facade.save_card
         if contacts or evidence:
@@ -309,8 +357,11 @@ class MedicalCardScreen(BaseScreen):
                 return
             self._drafts.clear()
             self._source_edits.clear()
+            self._editing_approved = False
             if not approve:
                 toast(S.MEDCARD_SAVED)
+            self.edit.hide()
+            self.cancel.hide()
             self.save.hide()
             self.approve.hide()
             self._scroll.hide()
@@ -329,7 +380,7 @@ class MedicalCardScreen(BaseScreen):
                   on_success=saved, on_error=failed)
 
     def _remove_source(self, source: dict, field_id: str) -> None:
-        if not self._data or not self._data["editable"]:
+        if not self._data or not self._is_editable():
             return
         field = next(f for f in self._data["fields"] if f["field_id"] == field_id)
         sources = list(self._source_edits.get(field_id, field["sources"]))
@@ -364,4 +415,5 @@ class MedicalCardScreen(BaseScreen):
             self._drafts.clear()
             self._source_edits.clear()
             self._data = None
+            self._editing_approved = False
         super().hideEvent(event)

@@ -733,8 +733,6 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
                   *, contacts=None, evidence=None) -> None:
         with self._lock:
             card = self._card(patient_id)
-            if card["status"] == "approved":
-                raise FacadeError("Підтверджені дані змінювати не можна")
             self._apply_card_review(patient_id, card, edits, contacts or {}, evidence or {})
 
     def approve_card(self, patient_id: str, edits: list[dict[str, Any]], review_started_at: datetime,
