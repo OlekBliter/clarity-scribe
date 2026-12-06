@@ -1,7 +1,10 @@
 """Головне вікно: бічна панель + стек екранів + Toast."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QSize
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMainWindow, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
 
@@ -71,9 +74,34 @@ class MainWindow(QMainWindow):
         col.setContentsMargins(*(metrics.SIDEBAR_PADDING,) * 4)
         col.setSpacing(metrics.SPACING_SMALL)
 
+        brand = QWidget()
+        brand_layout = QHBoxLayout(brand)
+        brand_layout.setContentsMargins(4, 0, 4, 0)
+        brand_layout.setSpacing(metrics.SPACING_SMALL)
+
+        logo_mark = QLabel()
+        logo_size = 40
+        logo_mark.setFixedSize(logo_size, logo_size)
+        device_pixel_ratio = self.devicePixelRatioF()
+        logo_pixmap = QPixmap(
+            str(Path(__file__).resolve().parent / "assets" / "square_logo.png")
+        ).scaled(
+            QSize(
+                round(logo_size * device_pixel_ratio),
+                round(logo_size * device_pixel_ratio),
+            ),
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        logo_pixmap.setDevicePixelRatio(device_pixel_ratio)
+        logo_mark.setPixmap(logo_pixmap)
+        logo_mark.setAccessibleName(f"{strings.APP_NAME} logo")
+        brand_layout.addWidget(logo_mark)
+
         logo = QLabel(strings.APP_NAME)
         logo.setObjectName("Logo")
-        col.addWidget(logo)
+        brand_layout.addWidget(logo)
+        col.addWidget(brand)
         col.addSpacing(metrics.SPACING)
 
         for route, text in ((Route.PATIENTS, strings.NAV_PATIENTS),

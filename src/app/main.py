@@ -9,8 +9,10 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QLockFile
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from src.app.ui.main_window import MainWindow
@@ -37,6 +39,9 @@ def main(argv: list[str] | None = None) -> int:
 
     app = QApplication(sys.argv[:1])
     app.setApplicationName("ClarityScribe")
+    app.setWindowIcon(
+        QIcon(str(Path(__file__).resolve().parent / "ui" / "assets" / "square_logo.ico"))
+    )
     load_theme(app)
 
     try:
