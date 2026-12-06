@@ -687,13 +687,13 @@ class MedicalCardsRepo:
             """
             UPDATE medical_cards
             SET data = ?
-            WHERE patient_id = ? AND status = 'draft'
+            WHERE patient_id = ? AND status IN ('draft', 'approved')
             """,
             (value, patient_id),
         )
         if cursor.rowcount == 0:
             self.get(conn, patient_id)
-            raise UserInputError("Medical card must be in draft status before editing.")
+            raise UserInputError("Medical card must be in draft or approved status before editing.")
 
     def set_review_started(
         self, conn: sqlite3.Connection, patient_id: str, at: str

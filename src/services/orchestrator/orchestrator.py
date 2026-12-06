@@ -861,10 +861,15 @@ class Orchestrator:
 
             elif command.target == "card":
                 document = self.cards_repo.get(conn, command.id)
-                self._require_editable(document)
-                self.cards_repo.set_review_started(
-                    conn, command.id, command.review_started_at.isoformat()
-                )
+                if command.action == "approve":
+                    self._require_editable(document)
+                elif document["status"] not in ("draft", "approved"):
+                    raise InvalidTransitionError("Документ ще не готовий до перегляду.")
+
+                if document["status"] == "draft":
+                    self.cards_repo.set_review_started(
+                        conn, command.id, command.review_started_at.isoformat()
+                    )
 
                 _validate_card_contacts(command.contacts)
                 result = apply_card_edits(document["data"], command.edits)
