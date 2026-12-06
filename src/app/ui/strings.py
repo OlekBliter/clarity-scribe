@@ -121,7 +121,11 @@ SOAP_COPY_BLOCK = "Копіювати блок: {title}"
 SOAP_PLAN_LINE = "– {text}"
 SOAP_BIOMARKER_HINT = "*Підказка за біомаркерами, не є діагнозом"
 PLAN_ORIGINS = {"doctor_stated": ("Озвучено лікарем", "success"),
-                "recommended": ("Рекомендовано", "warning")}
+                "recommended": ("Рекомендовано", "warning"),
+                "doctor_added": ("Додано лікарем", "info")}
+SOAP_PLAN_ADD = "+ Додати пункт"
+SOAP_PLAN_NEW_PLACEHOLDER = "Введіть свій пункт плану"
+SOAP_PLAN_REMOVE = "Видалити"
 PLAN_UNKNOWN = "Походження не вказано"
 METRIC_TITLES = {"pause_ratio": "Тривалість пауз",
                  "speech_rate_syllables_per_sec": "Темп мовлення",
@@ -479,5 +483,48 @@ DYNAMICS_RANGE = "{first}–{last}"
 DYNAMICS_WINDOW_NOTE = "На графіках показано останні {count} сесій"
 DYNAMICS_EXPAND = "Показати всі сесії"
 TREND_HISTORY_CLOSE = "Закрити"
-MEDCARD_PANEL_CANCEL = "Скасувати зміни"
 MEDCARD_EDIT = "Редагувати"
+
+# --- Вхід за паролем ---
+AUTH_CREATE_TITLE = "Створіть пароль"
+AUTH_CREATE_SUBTITLE = ("Пароль захищає вхід до застосунку з даними пацієнтів. Його не можна "
+                        "переглянути, але можна скинути за ключем відновлення.")
+AUTH_PASSWORD_LABEL = "Пароль"
+AUTH_CONFIRM_LABEL = "Повторіть пароль"
+AUTH_NEW_PASSWORD_LABEL = "Новий пароль"
+AUTH_PASSWORD_HINT = "Щонайменше 8 символів"
+AUTH_SHOW_PASSWORD = "Показати пароль"
+AUTH_CREATE_BUTTON = "Створити пароль"
+AUTH_TOO_SHORT = "Щонайменше {count} символів"
+AUTH_ONLY_SPACES = "Пароль не може складатися лише з пробілів"
+AUTH_MISMATCH = "Паролі не збігаються"
+AUTH_LOGIN_TITLE = "Вхід"
+AUTH_LOGIN_SUBTITLE = "Введіть пароль, щоб відкрити дані пацієнтів."
+AUTH_LOGIN_BUTTON = "Увійти"
+AUTH_FORGOT = "Забули пароль?"
+AUTH_LOCKED_FMT = "Забагато спроб. Спробуйте через {seconds} с"
+AUTH_RESET_TITLE = "Відновлення доступу"
+AUTH_RESET_SUBTITLE = ("Введіть ключ відновлення та новий пароль. Після цього ви отримаєте "
+                       "новий ключ, а старий перестане діяти.")
+AUTH_RECOVERY_LABEL = "Ключ відновлення"
+AUTH_RECOVERY_PLACEHOLDER = "XXXX-XXXX-XXXX-XXXX-XXXX"
+AUTH_FIELD_EMPTY = "Поле порожнє"
+AUTH_RECOVERY_REQUIRED = "Введіть ключ відновлення"
+AUTH_RESET_BUTTON = "Скинути пароль"
+AUTH_BACK = "Назад до входу"
+AUTH_KEY_TITLE = "Збережіть ключ відновлення"
+AUTH_KEY_TEXT = ("Якщо ви забудете пароль, лише цей ключ дозволить скинути його. Ключ показується "
+                 "один раз і не зберігається у відкритому вигляді. Запишіть або збережіть його "
+                 "в надійному місці.")
+AUTH_KEY_COPY = "Скопіювати"
+AUTH_KEY_COPIED = "Скопійовано"
+AUTH_KEY_SAVE = "Зберегти у файл"
+AUTH_KEY_SAVED = "Збережено"
+AUTH_KEY_SAVE_DIALOG = "Зберегти ключ відновлення"
+AUTH_KEY_FILE_NAME = "ClarityScribe-recovery-key.txt"
+AUTH_KEY_FILE_FILTER = "Текстовий файл (*.txt)"
+AUTH_KEY_FILE_TEXT = ("Ключ відновлення ClarityScribe\n\n{key}\n\n"
+                      "Зберігайте цей файл у надійному місці, окремо від комп'ютера з даними.\n")
+AUTH_KEY_SAVE_FAILED = "Не вдалося зберегти файл"
+AUTH_KEY_CONFIRM = "Я зберіг(-ла) ключ відновлення"
+AUTH_KEY_CONTINUE = "Продовжити"

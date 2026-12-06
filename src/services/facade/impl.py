@@ -42,7 +42,7 @@ from src.database.exceptions import RepositoryError
 from src.services.orchestrator.errors import AudioCleanupPending, DoctorInputError, StepFailedError
 from src.systems.longitudinal.exceptions import LongitudinalError
 from src.services.orchestrator.state import patient_badge, session_badge
-from . import backup, settings_store
+from . import auth_store, backup, settings_store
 from .views import build_soap_view, build_card_view
 from .registry import (
     mmss, 
@@ -530,6 +530,39 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
             "language": language,
             "llm_provider": llm_provider,
         }, (api_key or "").strip() or None)
+
+    # ------------------------------------------------------------------ password
+
+    @_guard
+    def get_auth_state(self) -> dict[str, Any]:
+        """Report whether a password exists and whether login is cooling down."""
+        data_dir = Path(self._o.data_dir)
+        return {"password_set": auth_store.is_set(data_dir),
+                "locked_seconds": auth_store.locked_seconds(data_dir)}
+
+    @_guard
+    def set_password(self, password: str) -> str:
+        """Create the password on the first launch; returns the one-time recovery key."""
+        try:
+            return auth_store.create(Path(self._o.data_dir), password)
+        except auth_store.AuthError as exc:
+            raise FacadeError(str(exc)) from exc
+
+    @_guard
+    def verify_password(self, password: str) -> None:
+        """Check the login password; wrong attempts are counted and delayed."""
+        try:
+            auth_store.verify(Path(self._o.data_dir), password)
+        except auth_store.AuthError as exc:
+            raise FacadeError(str(exc)) from exc
+
+    @_guard
+    def reset_password(self, recovery_key: str, new_password: str) -> str:
+        """Replace the password using the recovery key; returns a new recovery key."""
+        try:
+            return auth_store.reset(Path(self._o.data_dir), recovery_key, new_password)
+        except auth_store.AuthError as exc:
+            raise FacadeError(str(exc)) from exc
 
     # -------------------------------------------------------------------- backup
 

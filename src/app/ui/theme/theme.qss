@@ -932,3 +932,39 @@ QFrame#TrendPlotCard {
 QFrame#TrendPlotCard QScrollArea, QFrame#TrendPlotCard QScrollArea > QWidget > QWidget {
     background-color: white;
 }
+
+/* ===================================================================
+   Вхід за паролем (AuthDialog)
+   =================================================================== */
+QDialog#AuthDialog {
+    background-color: #FFFFFF;
+}
+
+QLabel#AuthBrand {
+    color: #0D9488;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+QLabel#RecoveryKey {
+    background-color: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    color: #0F172A;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 16px 12px;
+}
+
+QPushButton#LinkButton {
+    background: transparent;
+    border: none;
+    color: #0D9488;
+    padding: 4px 0;
+}
+
+QPushButton#LinkButton:hover {
+    color: #0F766E;
+    text-decoration: underline;
+}

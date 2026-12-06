@@ -15,6 +15,7 @@ from src.app.ui import metrics as M, strings as S
 from src.app.ui.qt_helpers import repolish, set_variant
 from src.app.ui.widgets.auto_height_text_edit import AutoHeightTextEdit
 from src.app.ui.widgets.badge import Badge
+from src.app.ui.widgets.buttons import outline_button
 from src.app.ui.widgets.card import Card
 from src.app.ui.widgets.source_chip import SourceChip
 from src.app.ui.widgets.flow_layout import FlowLayout
@@ -79,6 +80,7 @@ class SoapPanel(QScrollArea):
 
     source_clicked = Signal(int)
     sources_changed = Signal(str, object)
+    plan_changed = Signal()  # doctor added/removed/typed a plan item of their own
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Initialize an independently scrollable form."""
@@ -89,6 +91,11 @@ class SoapPanel(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.editors: dict[str, AutoHeightTextEdit] = {}
         self._section_paths: dict[str, list[str]] = {}
+        self._plan_blocks: dict[int, QFrame] = {}      # saved plan items by index
+        self._removed_plan: set[int] = set()           # saved doctor-added items marked for removal
+        self._new_plan: list[tuple[QFrame, AutoHeightTextEdit]] = []  # not saved yet
+        self._plan_box: QVBoxLayout | None = None
+        self._plan_empty: QLabel | None = None
         self.setMinimumWidth(M.SESSION_COLUMN_MIN_WIDTH)
         self.set_soap({})
 
@@ -97,11 +104,15 @@ class SoapPanel(QScrollArea):
         self._displayed_soap = deepcopy(soap)
         self.sources = {key: deepcopy(soap.get(key, {}).get("sources", []))
                         for key in ("subjective", "objective", "assessment")}
+        scroll = self.verticalScrollBar().value()
         old = self.takeWidget()
         if old is not None:
             old.deleteLater()
         self.editors.clear()
         self._section_paths.clear()
+        self._plan_blocks.clear()
+        self._removed_plan.clear()
+        self._new_plan.clear()
         body = QWidget()
         body.setObjectName("SoapBody")
         column = QVBoxLayout(body)
@@ -115,22 +126,23 @@ class SoapPanel(QScrollArea):
             assert isinstance(box, QVBoxLayout)
             if key == "plan":
                 plan = soap.get("plan", [])
+                self._plan_box = box
                 for index, item in enumerate(plan):
                     title, variant = S.PLAN_ORIGINS.get(
                         item.get("origin"), (S.PLAN_UNKNOWN, "neutral"))
-                    # Badge and text share one inner block, so the status clearly
-                    # belongs to the item below it.
-                    block = QFrame()
-                    block.setObjectName("PlanItem")
-                    inner = QVBoxLayout(block)
-                    inner.setContentsMargins(*(M.SPACING,) * 4)
-                    inner.setSpacing(M.SPACING_SMALL * 2)
-                    inner.addWidget(Badge(title, variant), alignment=Qt.AlignmentFlag.AlignLeft)
+                    own = editable and item.get("origin") == "doctor_added"
+                    block, inner = self._plan_block(title, variant, remove=(
+                        (lambda _c=False, i=index: self._remove_saved(i)) if own else None))
                     self._editor(inner, f"plan[{index}].text", item.get("text", ""),
                                  editable, key, heading)
+                    self._plan_blocks[index] = block
                     box.addWidget(block)
-                if not plan:
-                    self._label(box, S.SESSION_EMPTY_SECTION, "Muted")
+                self._plan_empty = self._label(box, S.SESSION_EMPTY_SECTION, "Muted")
+                self._plan_empty.setVisible(not plan)
+                if editable:
+                    add = outline_button(S.SOAP_PLAN_ADD)
+                    add.clicked.connect(self._add_plan_item)
+                    box.addWidget(add, alignment=Qt.AlignmentFlag.AlignLeft)
                 column.addWidget(card)
                 continue
             section = soap.get(key, {})
@@ -166,26 +178,115 @@ class SoapPanel(QScrollArea):
             column.addWidget(card)
         column.addStretch()
         self.setWidget(body)
+        QTimer.singleShot(0, lambda: self.verticalScrollBar().setValue(scroll))
 
     def export_data(self) -> dict[str, Any]:
         """Capture the displayed document, including local edits and source removals."""
         data = deepcopy(self._displayed_soap)
         for key, paths in self._section_paths.items():
             if key == "plan":
-                for item, path in zip(data.get(key, []), paths):
-                    item["text"] = self.editors[path].toPlainText()
-            else:
-                data.setdefault(key, {})["text"] = self.editors[f"{key}.text"].toPlainText()
-                data[key]["sources"] = deepcopy(self.sources[key])
+                continue
+            data.setdefault(key, {})["text"] = self.editors[f"{key}.text"].toPlainText()
+            data[key]["sources"] = deepcopy(self.sources[key])
+        data["plan"] = self._plan_items()
         return data
+
+    def _plan_items(self) -> list[dict[str, Any]]:
+        """Plan as shown now: saved items (edited, minus removed) plus the doctor's new ones."""
+        items = []
+        for index, item in enumerate(self._displayed_soap.get("plan", [])):
+            if index in self._removed_plan:
+                continue
+            item = deepcopy(item)
+            item["text"] = self.editors[f"plan[{index}].text"].toPlainText()
+            items.append(item)
+        for _block, editor in self._new_plan:
+            text = editor.toPlainText().strip()
+            if text:
+                items.append({"text": text, "origin": "doctor_added"})
+        return items
+
+    def plan_edits(self) -> list[dict[str, Any]]:
+        """Structural plan edits for the facade: removals (last index first), then additions."""
+        edits = [{"path": f"plan[{index}].remove", "new_value": None}
+                 for index in sorted(self._removed_plan, reverse=True)]
+        for _block, editor in self._new_plan:
+            text = editor.toPlainText().strip()
+            if text:
+                edits.append({"path": "plan[new]", "new_value": text})
+        return edits
+
+    def removed_plan_paths(self) -> set[str]:
+        """Text paths of saved items marked for removal (their text edits must not be sent)."""
+        return {f"plan[{index}].text" for index in self._removed_plan}
+
+    def _plan_block(self, title: str, variant: str, remove=None) -> tuple[QFrame, QVBoxLayout]:
+        """Badge (+ optional remove link) and text share one block, so the status clearly
+        belongs to the item below it."""
+        block = QFrame()
+        block.setObjectName("PlanItem")
+        inner = QVBoxLayout(block)
+        inner.setContentsMargins(*(M.SPACING,) * 4)
+        inner.setSpacing(M.SPACING_SMALL * 2)
+        head = QHBoxLayout()
+        head.addWidget(Badge(title, variant), alignment=Qt.AlignmentFlag.AlignLeft)
+        head.addStretch()
+        if remove is not None:
+            button = QPushButton(S.SOAP_PLAN_REMOVE)
+            button.setObjectName("LinkButton")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(remove)
+            head.addWidget(button)
+        inner.addLayout(head)
+        return block, inner
+
+    def _add_plan_item(self) -> None:
+        """Append an empty editable item of the doctor's own (saved with Save/Approve)."""
+        title, variant = S.PLAN_ORIGINS["doctor_added"]
+        holder: list = []
+        block, inner = self._plan_block(
+            title, variant, remove=lambda _c=False: self._remove_new(holder[0]))
+        editor = AutoHeightTextEdit("", True)
+        editor.setPlaceholderText(S.SOAP_PLAN_NEW_PLACEHOLDER)
+        editor.setAccessibleName(S.SOAP_SECTIONS[-1][1])
+        editor.textChanged.connect(self.plan_changed.emit)
+        inner.addWidget(editor)
+        entry = (block, editor)
+        holder.append(entry)
+        self._new_plan.append(entry)
+        # keep the "add" button last: insert before it
+        self._plan_box.insertWidget(self._plan_box.count() - 1, block)
+        self._refresh_plan_empty()
+        editor.setFocus()
+        self.plan_changed.emit()
+
+    def _remove_new(self, entry) -> None:
+        if entry in self._new_plan:
+            self._new_plan.remove(entry)
+            entry[0].hide()
+            entry[0].deleteLater()
+            self._refresh_plan_empty()
+            self.plan_changed.emit()
+
+    def _remove_saved(self, index: int) -> None:
+        self._removed_plan.add(index)
+        self._plan_blocks[index].hide()
+        self._refresh_plan_empty()
+        self.plan_changed.emit()
+
+    def _refresh_plan_empty(self) -> None:
+        if self._plan_empty is not None:
+            self._plan_empty.setVisible(not (self._new_plan or any(
+                i not in self._removed_plan for i in self._plan_blocks)))
 
     def section_text(self, key: str) -> str:
         """Return the current (possibly edited) text of one SOAP block."""
+        if key == "plan":
+            texts = [item["text"].strip() for item in self._plan_items()]
+            return "\n".join(S.SOAP_PLAN_LINE.format(text=text) for text in texts if text)
         paths = self._section_paths.get(key, [])
         texts = [self.editors[path].toPlainText().strip() for path in paths]
         texts = [text for text in texts if text]
-        if key == "plan":
-            return "\n".join(S.SOAP_PLAN_LINE.format(text=text) for text in texts)
         return "\n".join(texts)
 
     def note_text(self) -> str:

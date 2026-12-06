@@ -122,3 +122,12 @@ IMPORT_WARNING_GLYPH = 28
 IMPORT_FILE_NAME_WIDTH = 340
 IMPORT_SHADOW_BLUR = 48
 IMPORT_SHADOW_OFFSET = 12
+
+# --- Вхід за паролем ---
+AUTH_DIALOG_WIDTH = 460
+AUTH_DIALOG_PADDING = 32
+AUTH_MIN_PASSWORD_LEN = 8    # правило перевіряє й фасад; тут лише для підказки в формі
+AUTH_MAX_PASSWORD_LEN = 128
+AUTH_BUTTON_GAP = 8  # додатковий проміжок між кнопками у вікні входу
+AUTH_FLASH_MS = 1800
+AUTH_LOADING_HEIGHT = 80

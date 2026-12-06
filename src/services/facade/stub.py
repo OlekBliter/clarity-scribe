@@ -775,7 +775,7 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
         """Pretend to check the LLM key. Makes no network requests.
 
         An empty key gives "Введіть API-ключ", a key starting with ``"bad"``
-        gives "Невірний API-ключ", any other key succeeds after about 0.5 s.
+        gives "Неправильний API-ключ", any other key succeeds after about 0.5 s.
 
         Returns:
             ``{"ok": bool, "message": str, "latency_ms": int | None}``
@@ -788,7 +788,7 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
         if not key and not has_saved_key:
             return {"ok": False, "message": "Введіть API-ключ", "latency_ms": None}
         if key.startswith("bad"):
-            return {"ok": False, "message": "Невірний API-ключ", "latency_ms": None}
+            return {"ok": False, "message": "Неправильний API-ключ", "latency_ms": None}
         started = time.perf_counter()
         time.sleep(0.5)
         latency_ms = round((time.perf_counter() - started) * 1000)
@@ -832,6 +832,21 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             if (api_key or "").strip():
                 self._saved_providers.add(llm_provider)
             self._settings["has_api_key"] = llm_provider in self._saved_providers
+
+    # ------------------------------------------------------------------ password
+    # Password login is not simulated: main.py skips it for --stub.
+
+    def get_auth_state(self) -> dict[str, Any]:
+        return {"password_set": True, "locked_seconds": 0}
+
+    def set_password(self, password: str) -> str:
+        raise FacadeError("Недоступно в демо-режимі")
+
+    def verify_password(self, password: str) -> None:
+        raise FacadeError("Недоступно в демо-режимі")
+
+    def reset_password(self, recovery_key: str, new_password: str) -> str:
+        raise FacadeError("Недоступно в демо-режимі")
 
     # -------------------------------------------------------------------- backup
 

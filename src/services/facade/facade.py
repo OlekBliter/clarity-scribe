@@ -185,7 +185,8 @@ class ClarityScribeFacade(ABC):
                              "chips": [{"metric": str, "value": float, "baseline": float | None,
                                         "arrow": "up" | "down" | None}]},
                "assessment": {"text": str, "basis": "doctor_stated" | "model_synthesis"},
-               "plan": [{"text": str, "origin": "doctor_stated" | "recommended"}]}``
+               "plan": [{"text": str,
+                        "origin": "doctor_stated" | "recommended" | "doctor_added"}]}``
         """
 
     @abstractmethod
@@ -196,9 +197,14 @@ class ClarityScribeFacade(ABC):
 
         Args:
             edits: ``[{"path": "subjective.text" | "subjective.source_segments"
-                       | "objective.text" | "assessment.text" | "plan[<i>].text",
+                       | "objective.text" | "assessment.text" | "plan[<i>].text"
+                       | "plan[new]" | "plan[<i>].remove",
                        "new_value": ...}]``. ``subjective.source_segments`` accepts
                        a list of currently attached segment IDs; ``[]`` removes all sources.
+                       ``plan[new]`` (``new_value`` = text) appends a plan item of the doctor's own
+                       (origin ``doctor_added``); ``plan[<i>].remove`` deletes item ``i``, allowed only
+                       for items with that origin. Send text edits first, then removals (highest
+                       index first), then additions.
             review_started_at: When the doctor opened the screen.
 
         Raises:
@@ -328,7 +334,7 @@ class ClarityScribeFacade(ABC):
 
         Returns:
             ``{"ok": True, "message": "З'єднання встановлено", "latency_ms": 420}``
-            ``{"ok": False, "message": "Невірний API-ключ", "latency_ms": None}``
+            ``{"ok": False, "message": "Неправильний API-ключ", "latency_ms": None}``
             Expected failures (wrong key, no internet, rate limit, timeout) are
             ``ok=False`` with a Ukrainian message, not exceptions.
 
@@ -384,6 +390,50 @@ class ClarityScribeFacade(ABC):
         Raises:
             FacadeError: "Непідтримуваний провайдер", "Непідтримувана мова",
                 or "Сталася помилка. Спробуйте ще раз" if saving fails.
+        """
+
+    # ----------------------------------------------------------------- password
+
+    @abstractmethod
+    def get_auth_state(self) -> dict[str, Any]:
+        """Tell the UI which login screen to show.
+
+        Returns:
+            ``{"password_set": bool,      # False on the very first launch
+               "locked_seconds": int}``   # >0 while too many wrong attempts are cooling down
+        """
+
+    @abstractmethod
+    def set_password(self, password: str) -> str:
+        """Create the doctor password on the first launch.
+
+        The password must have 8..128 characters and not be only spaces.
+
+        Returns:
+            The recovery key ``"XXXX-XXXX-XXXX-XXXX-XXXX"``. It is shown once;
+            only its hash is stored.
+        Raises:
+            FacadeError: "Пароль уже встановлено" or a validation message.
+        """
+
+    @abstractmethod
+    def verify_password(self, password: str) -> None:
+        """Check the password at login. Returns normally if it is right.
+
+        Raises:
+            FacadeError: "Неправильний пароль"; after 5 wrong attempts in a row
+                "Забагато спроб. Спробуйте через N с" (the delay grows, up to 15 minutes).
+        """
+
+    @abstractmethod
+    def reset_password(self, recovery_key: str, new_password: str) -> str:
+        """Set a new password with the recovery key.
+
+        Returns:
+            A NEW recovery key (the old one stops working); shown once.
+        Raises:
+            FacadeError: "Неправильний ключ відновлення", a validation message, or the
+                same cool-down message as ``verify_password``.
         """
 
     # ------------------------------------------------------------------- backup

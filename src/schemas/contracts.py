@@ -259,7 +259,7 @@ class Assessment(_Text):
 
 
 class PlanItem(_Text):
-    origin: Literal["doctor_stated", "recommended"]
+    origin: Literal["doctor_stated", "recommended", "doctor_added"]
     confirmed: bool | None = None  # final only: doctor confirmed the recommended item
 
 
