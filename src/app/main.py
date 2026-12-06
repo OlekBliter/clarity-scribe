@@ -1,8 +1,11 @@
 """Точка входу UI.
 
 Запуск з кореня репозиторію:
-    python -m src.app.main --stub      # заглушка (для розробки фронтенду)
-    python -m src.app.main             # реальний фасад (коли буде готовий)
+    python -m src.app.main --stub      # заглушка (без вікна пароля)
+    python -m src.app.main             # реальний фасад
+
+З реальним фасадом перед головним вікном показується вхід за паролем
+(перший запуск: створення пароля).
 """
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ from PySide6.QtCore import QLockFile
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from src.app.ui.main_window import MainWindow
+from src.app.ui.screens.auth import authenticate
 from src.app.ui.theme.loader import load_theme
 
 
@@ -26,6 +30,13 @@ def make_facade(use_stub: bool):
         return ClarityScribeFacadeStub(step_delay=0.6)
     from src.services.facade import create_facade
     return create_facade(False)
+
+
+def _startup_failed(exc: Exception) -> int:
+    logging.getLogger(__name__).error("Startup failed: %s", type(exc).__name__)
+    QMessageBox.critical(None, "ClarityScribe",
+                         "Не вдалося запустити застосунок. Перевірте доступ до каталогу даних і встановлені залежності.")
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -52,12 +63,18 @@ def main(argv: list[str] | None = None) -> int:
             from src.services.orchestrator.audio_files import clean_staged_imports
             clean_staged_imports(directory)
 
-        window = MainWindow(make_facade(args.stub))
+        facade = make_facade(args.stub)
     except Exception as exc:
-        logging.getLogger(__name__).error("Startup failed: %s", type(exc).__name__)
-        QMessageBox.critical(None, "ClarityScribe",
-                             "Не вдалося запустити застосунок. Перевірте доступ до каталогу даних і встановлені залежності.")
-        return 1
+        return _startup_failed(exc)
+
+    # Без входу головне вікно (і дані пацієнтів) не створюються взагалі.
+    if not args.stub and not authenticate(facade):
+        return 0
+
+    try:
+        window = MainWindow(facade)
+    except Exception as exc:
+        return _startup_failed(exc)
     window.show()
     return app.exec()
 

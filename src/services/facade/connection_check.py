@@ -69,7 +69,7 @@ def check_connection(provider: str, api_key: str) -> dict[str, Any]:
     except httpx.TransportError:
         return _result(False, "Немає з'єднання з інтернетом", None)
     if response.status_code in (401, 403):
-        return _result(False, "Невірний API-ключ", None)
+        return _result(False, "Неправильний API-ключ", None)
     if response.status_code == 429:
         return _result(False, "Перевищено ліміт запитів. Спробуйте пізніше", None)
     if not response.is_success:
@@ -116,7 +116,7 @@ def _from_api_error(exc: Exception) -> dict[str, Any]:
     code = getattr(exc, "code", None)
     text = str(getattr(exc, "message", "") or "").lower()
     if code in (401, 403) or "api key" in text:
-        return _result(False, "Невірний API-ключ", None)
+        return _result(False, "Неправильний API-ключ", None)
     if code == 429:
         return _result(False, "Перевищено ліміт запитів. Спробуйте пізніше", None)
     if isinstance(code, int) and code >= 500:

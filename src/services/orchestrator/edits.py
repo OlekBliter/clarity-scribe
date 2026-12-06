@@ -22,6 +22,9 @@ SAVE_FAILED = "Не вдалося зберегти правки."
 
 SOAP_TEXT_PATHS = {"subjective.text", "objective.text", "assessment.text"}
 PLAN_TEXT_PATTERN = re.compile(r"plan\[(\d+)\]\.text")
+PLAN_REMOVE_PATTERN = re.compile(r"plan\[(\d+)\]\.remove")
+PLAN_ADD_PATH = "plan[new]"
+PLAN_ADDED_ORIGIN = "doctor_added"
 
 # Fields entered by the doctor (Appendix A of the documentation).
 DOCTOR_FIELDS = frozenset({
@@ -38,7 +41,10 @@ def apply_soap_edits(final: S4Out | dict[str, Any], edits: Iterable[Edit]) -> S4
     """Return a new S4Out with edits applied. The input is not modified.
 
     Supported paths: ``subjective.text``, ``subjective.source_segments``,
-    ``objective.text``, ``assessment.text`` and ``plan[i].text``.
+    ``objective.text``, ``assessment.text`` and ``plan[i].text``, plus the doctor's own plan items:
+    ``plan[new]`` (new_value = text) appends an item with origin ``doctor_added``, and
+    ``plan[i].remove`` deletes item ``i`` (only an item the doctor added; the rest of the plan
+    comes from the session and stays).
     """
     data = final.model_dump(mode="python") if isinstance(final, S4Out) else deepcopy(final)
 
@@ -65,8 +71,29 @@ def apply_soap_edits(final: S4Out | dict[str, Any], edits: Iterable[Edit]) -> S4
             subjective["source_segments"] = value
             continue
 
+        removed = PLAN_REMOVE_PATTERN.fullmatch(path)
+        if removed:
+            index = int(removed.group(1))
+            plan = data.get("plan")
+            if (
+                not isinstance(plan, list)
+                or index >= len(plan)
+                or not isinstance(plan[index], dict)
+                or plan[index].get("origin") != PLAN_ADDED_ORIGIN
+            ):
+                raise DoctorInputError(SAVE_FAILED)
+            del plan[index]
+            continue
+
         if not isinstance(value, str) or not value.strip():
             raise DoctorInputError(SAVE_FAILED)
+
+        if path == PLAN_ADD_PATH:
+            plan = data.get("plan")
+            if not isinstance(plan, list):
+                raise DoctorInputError(SAVE_FAILED)
+            plan.append({"text": value.strip(), "origin": PLAN_ADDED_ORIGIN})
+            continue
 
         if path in SOAP_TEXT_PATHS:
             section, field = path.split(".")
