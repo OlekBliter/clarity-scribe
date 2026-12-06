@@ -9,10 +9,23 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import (
+    QDialog,
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QHBoxLayout,
+    QLabel,
+    QStyle,
+    QStyleOption,
+    QVBoxLayout,
+    QWidget,
+)
 
 from src.app.ui import metrics, strings
 from src.app.ui.widgets.buttons import danger_button, primary_button, secondary_button
+
+_SHADOW_RGBA = (15, 23, 42, 80)
 
 
 class ConfirmDialog(QDialog):
@@ -25,10 +38,16 @@ class ConfirmDialog(QDialog):
         self.setModal(True)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setContentsMargins(*(metrics.CONFIRM_SHADOW_BLUR,) * 4)
         card = QFrame()
         card.setObjectName("ConfirmCard")
-        outer.addWidget(card)
+        card.setFixedWidth(metrics.CONFIRM_DIALOG_WIDTH)
+        shadow = QGraphicsDropShadowEffect(card)
+        shadow.setBlurRadius(metrics.CONFIRM_SHADOW_BLUR)
+        shadow.setOffset(0, metrics.CONFIRM_SHADOW_OFFSET)
+        shadow.setColor(QColor(*_SHADOW_RGBA))
+        card.setGraphicsEffect(shadow)
+        outer.addWidget(card, alignment=Qt.AlignmentFlag.AlignCenter)
         col = QVBoxLayout(card)
         col.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
         col.setSpacing(metrics.SPACING)
@@ -55,8 +74,19 @@ class ConfirmDialog(QDialog):
 
         cancel.setDefault(True)
         cancel.setFocus()
-        self.setMinimumWidth(metrics.CONFIRM_DIALOG_WIDTH)
-        self.setMaximumWidth(metrics.CONFIRM_DIALOG_WIDTH)
+
+    def paintEvent(self, event) -> None:
+        option = QStyleOption()
+        option.initFrom(self)
+        painter = QPainter(self)
+        self.style().drawPrimitive(QStyle.PrimitiveElement.PE_Widget, option, painter, self)
+        event.accept()
+
+    def showEvent(self, event) -> None:
+        host = self.parentWidget().window() if self.parentWidget() else None
+        if host is not None:
+            self.setGeometry(host.geometry())
+        super().showEvent(event)
 
 
 def ask_confirm(parent: QWidget | None, title: str, text: str, confirm_text: str,
