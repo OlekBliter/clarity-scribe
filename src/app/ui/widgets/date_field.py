@@ -21,24 +21,9 @@ Enter/Space — обрати, Esc — закрити. На полі: Space/Enter
 """
 from __future__ import annotations
 
-from PySide6.QtCore import (
-    QAbstractAnimation,
-    QDate,
-    QEasingCurve,
-    QLocale,
-    QPoint,
-    QPointF,
-    QPropertyAnimation,
-    QRectF,
-    Qt,
-    Signal,
-)
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtCore import QDate, QLocale, QPointF, QRectF, Qt, Signal
 from PySide6.QtWidgets import (
-    QApplication,
     QComboBox,
-    QFrame,
-    QGraphicsDropShadowEffect,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -49,7 +34,9 @@ from PySide6.QtWidgets import (
 )
 
 from src.app.ui import metrics, strings
-from src.app.ui.qt_helpers import fit_combo_popup, repolish
+from src.app.ui.qt_helpers import repolish
+from src.app.ui.widgets.popover import Popover, draw_chevron, icon_painter, muted
+from src.app.ui.widgets.select import Select
 
 _DISPLAY_FORMAT = "dd.MM.yyyy"
 _ISO_FORMAT = "yyyy-MM-dd"
@@ -57,8 +44,6 @@ _ACCESSIBLE_FORMAT = "d MMMM yyyy"
 _LOCALE = QLocale(QLocale.Language.Ukrainian, QLocale.Country.Ukraine)
 _WEEK = 7
 _ROWS = 6  # фіксована кількість тижнів: картка не змінює висоту між місяцями
-_SHADOW_RGBA = (15, 23, 42, 46)
-_CHEVRON_ALPHA = 140  # шеврон на полі приглушений, як opacity-50 у shadcn
 
 _KEY_STEPS = {
     Qt.Key.Key_Left: -1,
@@ -76,41 +61,6 @@ def _month_start(date: QDate) -> QDate:
     return QDate(date.year(), date.month(), 1)
 
 
-def _draw_chevron(painter: QPainter, center: QPointF, direction: str,
-                  size: float = metrics.DATE_ICON_SIZE) -> None:
-    """Шеврон як у lucide: direction = down | left | right."""
-    half = size / 2
-    quarter = size / 4
-    x, y = center.x(), center.y()
-    if direction == "down":
-        tip, ends = QPointF(x, y + quarter), (QPointF(x - half, y - quarter), QPointF(x + half, y - quarter))
-    elif direction == "left":
-        tip, ends = QPointF(x - quarter, y), (QPointF(x + quarter, y - half), QPointF(x + quarter, y + half))
-    else:
-        tip, ends = QPointF(x + quarter, y), (QPointF(x - quarter, y - half), QPointF(x - quarter, y + half))
-    for end in ends:
-        painter.drawLine(end, tip)
-
-
-def _icon_painter(widget: QWidget, color: QColor) -> QPainter:
-    painter = QPainter(widget)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(color, metrics.DATE_ICON_STROKE, Qt.PenStyle.SolidLine,
-                        Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-    return painter
-
-
-def _fade_in(window: QWidget) -> None:
-    """М'яка поява спливного вікна замість різкого (або «прокрутного») відкриття."""
-    window.setWindowOpacity(0.0)
-    animation = QPropertyAnimation(window, b"windowOpacity", window)
-    animation.setDuration(metrics.DATE_FADE_MS)
-    animation.setStartValue(0.0)
-    animation.setEndValue(1.0)
-    animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-    animation.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
-
-
 class _NavButton(QToolButton):
     """Прозора кнопка ‹ / › у шапці календаря (колір шеврона = QSS color)."""
 
@@ -126,58 +76,31 @@ class _NavButton(QToolButton):
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt API)
         super().paintEvent(event)
-        painter = _icon_painter(self, self.palette().buttonText().color())
-        _draw_chevron(painter, QRectF(self.rect()).center(), self._direction)
+        painter = icon_painter(self, self.palette().buttonText().color())
+        draw_chevron(painter, QRectF(self.rect()).center(), self._direction)
 
 
-class _CaptionCombo(QComboBox):
-    """Список місяця/року в шапці: текст + власний шеврон ˅ (стрілку стилю вимкнено в QSS)."""
+class _CaptionCombo(Select):
+    """Список місяця/року в шапці календаря: «прозорий» Select з меншим шевроном."""
+
+    chevron_inset = metrics.DATE_CAPTION_CHEVRON_INSET
+    chevron_size = metrics.DATE_CAPTION_ICON_SIZE
 
     def __init__(self, caption: str, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("DateCaption")
         self.setAccessibleName(caption)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # клік не забирає стрілки в сітки днів
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
 
-    def showPopup(self) -> None:  # noqa: N802 (Qt API)
-        # Жирність підпису (QSS font-weight) інакше успадковують і пункти списку
-        regular = QFont(self.font())
-        regular.setWeight(QFont.Weight.Normal)
-        for index in range(self.count()):
-            self.setItemData(index, regular, Qt.ItemDataRole.FontRole)
-        # Системна «прокрутка» списку на Windows смикана: вимикаємо її лише тут і плавно проявляємо
-        effect = Qt.UIEffect.UI_AnimateCombo
-        animated = QApplication.isEffectEnabled(effect)
-        QApplication.setEffectEnabled(effect, False)
-        try:
-            super().showPopup()
-        finally:
-            QApplication.setEffectEnabled(effect, animated)
-        _fade_in(self.view().window())
 
-    def paintEvent(self, event) -> None:  # noqa: N802 (Qt API)
-        super().paintEvent(event)
-        color = QColor(self.palette().buttonText().color())
-        color.setAlpha(_CHEVRON_ALPHA)
-        painter = _icon_painter(self, color)
-        center = QPointF(self.width() - metrics.DATE_CAPTION_CHEVRON_INSET, self.height() / 2)
-        _draw_chevron(painter, center, "down", metrics.DATE_CAPTION_ICON_SIZE)
-
-
-class _CalendarPopup(QWidget):
+class _CalendarPopup(Popover):
     """Спливна картка календаря. Створюється на кожне відкриття і видаляється при закритті."""
 
     picked = Signal(QDate)
-    dismissed = Signal()
 
     def __init__(self, field: "DateField") -> None:
-        super().__init__(field, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint
-                         | Qt.WindowType.NoDropShadowWindowHint)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        super().__init__(field, "DateCalendar")
 
         self._min = field.minimumDate()
         self._max = field.maximumDate()
@@ -188,19 +111,7 @@ class _CalendarPopup(QWidget):
         self._days: list[QDate] = []
         self._cells: list[QPushButton] = []
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(*(metrics.DATE_POPUP_SHADOW,) * 4)
-        card = QFrame(self)
-        card.setObjectName("DateCalendar")
-        shadow = QGraphicsDropShadowEffect(card)
-        shadow.setBlurRadius(metrics.DATE_POPUP_SHADOW_BLUR)
-        shadow.setOffset(0, metrics.DATE_POPUP_SHADOW_OFFSET)
-        shadow.setColor(QColor(*_SHADOW_RGBA))
-        card.setGraphicsEffect(shadow)
-        outer.addWidget(card)
-        self._card = card
-
-        body = QVBoxLayout(card)
+        body = QVBoxLayout(self.card)
         body.setContentsMargins(*(metrics.DATE_POPUP_PADDING,) * 4)
         body.setSpacing(metrics.DATE_POPUP_SPACING)
         body.addLayout(self._build_caption())
@@ -226,8 +137,6 @@ class _CalendarPopup(QWidget):
         self._year = _CaptionCombo(strings.DATE_YEAR)
         for year in range(self._min.year(), self._max.year() + 1):
             self._year.addItem(str(year), year)
-        for combo in (self._month, self._year):
-            fit_combo_popup(combo)  # список ширший за саму кнопку: без «Бе...нь» і «...»
         self._month.activated.connect(
             lambda _i: self._set_page(QDate(self._page.year(), self._month.currentData(), 1)))
         self._year.activated.connect(
@@ -313,9 +222,7 @@ class _CalendarPopup(QWidget):
     # --- події ---
     def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt API)
         key = event.key()
-        if key == Qt.Key.Key_Escape:
-            self.close()
-        elif key in _KEY_STEPS:
+        if key in _KEY_STEPS:
             start = self._cursor if self._cursor.isValid() else None
             self._move_cursor(start.addDays(_KEY_STEPS[key]) if start else self._cursor_start())
         elif key in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown):
@@ -326,20 +233,6 @@ class _CalendarPopup(QWidget):
             self._pick(self._cursor)
         else:
             super().keyPressEvent(event)
-
-    def mousePressEvent(self, event) -> None:  # noqa: N802 (Qt API)
-        field = self.parentWidget()
-        if field.rect().contains(field.mapFromGlobal(event.globalPosition().toPoint())):
-            # Клік по самому полю лише закриває календар, а не відкриває його знову
-            self.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay)
-        if not self._card.geometry().contains(event.position().toPoint()):
-            self.close()  # клік поза карткою, зокрема по прозорій зоні тіні
-            return
-        super().mousePressEvent(event)
-
-    def hideEvent(self, event) -> None:  # noqa: N802 (Qt API)
-        super().hideEvent(event)
-        self.dismissed.emit()
 
 
 class DateField(QPushButton):
@@ -444,27 +337,11 @@ class DateField(QPushButton):
         popup.dismissed.connect(self._on_popup_dismissed)
         self._popup = popup
         self._set_state("open", True)
-        popup.adjustSize()
-        popup.move(self._popup_position(popup.width(), popup.height()))
-        _fade_in(popup)
-        popup.show()
-        popup.setFocus()
+        popup.popup()
 
     def _on_popup_dismissed(self) -> None:
         self._popup = None
         self._set_state("open", False)
-
-    def _popup_position(self, width: int, height: int) -> QPoint:
-        """Під полем, вирівняно по лівому краю; якщо внизу не вміщається — над полем."""
-        inset = metrics.DATE_POPUP_SHADOW
-        gap = metrics.DATE_POPUP_GAP
-        pos = self.mapToGlobal(QPoint(-inset, self.height() + gap - inset))
-        screen = self.screen().availableGeometry()
-        if pos.y() + height > screen.bottom():
-            pos.setY(self.mapToGlobal(QPoint(0, -gap)).y() - height + inset)
-        pos.setX(max(screen.left(), min(pos.x(), screen.right() - width + 1)))
-        pos.setY(max(screen.top(), pos.y()))
-        return pos
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt API)
         if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -474,11 +351,9 @@ class DateField(QPushButton):
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt API)
         super().paintEvent(event)
-        color = QColor(self.palette().buttonText().color())
-        color.setAlpha(_CHEVRON_ALPHA)
-        painter = _icon_painter(self, color)
-        center = QPointF(self.width() - metrics.DATE_CHEVRON_INSET, self.height() / 2)
-        _draw_chevron(painter, center, "down")
+        painter = icon_painter(self, muted(self.palette().buttonText().color()))
+        center = QPointF(self.width() - metrics.CHEVRON_INSET, self.height() / 2)
+        draw_chevron(painter, center, "down")
 
 
 if __name__ == "__main__":

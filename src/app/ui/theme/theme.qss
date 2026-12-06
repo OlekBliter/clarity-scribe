@@ -168,30 +168,39 @@ QComboBox::drop-down {
     width: 24px;
 }
 
-QComboBox {
-    combobox-popup: 0;
+/* Select (widgets/select.py) — усі списки вибору, як shadcn Select.
+   Шеврон ˅ малює сам віджет кольором color, тому стрілку стилю вимкнено. */
+Select::drop-down { border: none; width: 32px; }
+Select::down-arrow { image: none; }
+Select[open="true"] {
+    border: 2px solid #0D9488;
+    padding: 7px 11px;
 }
 
-QComboBox QAbstractItemView {
+/* Спливна картка зі списком пунктів */
+QFrame#SelectContent {
     background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+}
+QListView#SelectList {
+    background: transparent;
     color: #0F172A;
-    border: 1px solid #CBD5E1;
+    border: none;
+    padding: 0;
     outline: 0;
-    padding: 4px;
-    selection-background-color: #F0FDFA;
-    selection-color: #0F766E;
 }
-
-QComboBox QAbstractItemView::item {
-    min-height: 32px;
-    padding: 0 8px;
-    border-bottom: 1px solid #F1F5F9;
+QListView#SelectList::item {
+    padding: 0 32px 0 10px;
+    border: none;
+    border-radius: 6px;
 }
-
-QComboBox QAbstractItemView::item:selected {
+QListView#SelectList::item:selected {  /* пункт під курсором або клавіатурою */
     background-color: #F0FDFA;
     color: #0F766E;
 }
+QListView#SelectList::item:disabled { color: #CBD5E1; }
+QListView#SelectList QScrollBar:vertical { background: transparent; }
 
 QCheckBox {
     spacing: 8px;
@@ -506,22 +515,7 @@ QComboBox#DateCaption:hover { background-color: #F1F5F9; }
 QComboBox#DateCaption:focus { border: 1px solid #0D9488; padding: 4px 0 4px 8px; }
 QComboBox#DateCaption::drop-down { border: none; width: 20px; }
 QComboBox#DateCaption::down-arrow { image: none; }
-/* Сам список: компактні рядки без розділювачів (перекриває загальний стиль QComboBox) */
-QComboBox#DateCaption QAbstractItemView {
-    border: 1px solid #E2E8F0;
-    padding: 4px;
-}
-QComboBox#DateCaption QAbstractItemView::item {
-    min-height: 28px;
-    padding: 0 10px;
-    border: none;
-    border-radius: 6px;
-}
-QComboBox#DateCaption QAbstractItemView::item:hover,
-QComboBox#DateCaption QAbstractItemView::item:selected {
-    background-color: #F0FDFA;
-    color: #0F766E;
-}
+QComboBox#DateCaption[open="true"] { background-color: #F1F5F9; }
 
 QLabel#DateWeekday {
     color: #64748B;
@@ -646,6 +640,12 @@ QComboBox#AudioSpeed:focus {
     padding: 0 0 0 12px;
 }
 QComboBox#AudioSpeed::drop-down { border: none; width: 22px; }
+QComboBox#AudioSpeed[open="true"] {
+    background-color: #F0FDFA;
+    color: #0F766E;
+    border: 1px solid #0D9488;
+    padding: 0 0 0 12px;
+}
 QComboBox#AudioSpeed:disabled {
     background-color: #F1F5F9;
     color: #94A3B8;
