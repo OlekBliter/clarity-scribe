@@ -135,7 +135,7 @@ QStatusBar {
 }
 
 /* ===================================================================
-   5. ПОЛЯ ВВОДУ (QLineEdit, QTextEdit, QComboBox, QDateEdit)
+   5. ПОЛЯ ВВОДУ (QLineEdit, QTextEdit, QComboBox; поле дати — секція 12)
    =================================================================== */
 QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDateEdit {
     background-color: #FFFFFF;
@@ -446,64 +446,105 @@ QLabel#ToastText {
 }
 
 /* ===================================================================
-   12. КАЛЕНДАР (DataField)
+   12. ПОЛЕ ДАТИ (DateField) — як shadcn «Date of birth»
+   Кнопка-тригер із шевроном ˅ + спливна картка: ‹ Місяць Рік ›, дні тижня, сітка днів.
    =================================================================== */
-QDateEdit#DateField {
-    qproperty-weekendColor: #94A3B8;
-}
-
-QCalendarWidget#DateCalendar {
-    background-color: #FFFFFF;
-    border: 1px solid #0D9488;
-}
-
-QCalendarWidget QWidget {
+QPushButton#DateField {
     background-color: #FFFFFF;
     color: #0F172A;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 8px 36px 8px 12px;
+    text-align: left;
+    font-weight: 400;
+}
+QPushButton#DateField:hover { background-color: #F8FAFC; }
+QPushButton#DateField[empty="true"] { color: #64748B; }
+QPushButton#DateField:focus, QPushButton#DateField[open="true"] {
+    border: 2px solid #0D9488;
+    padding: 7px 35px 7px 11px;
+}
+QPushButton#DateField[invalid="true"] { border: 1px solid #B91C1C; padding: 8px 36px 8px 12px; }
+QPushButton#DateField[invalid="true"]:focus, QPushButton#DateField[invalid="true"][open="true"] {
+    border: 2px solid #B91C1C;
+    padding: 7px 35px 7px 11px;
+}
+QPushButton#DateField:disabled {
+    background-color: #F8FAFC;
+    color: #94A3B8;
+    border: 1px solid #E2E8F0;
 }
 
-QCalendarWidget #qt_calendar_navigationbar {
+QFrame#DateCalendar {
     background-color: #FFFFFF;
-    border-bottom: 1px solid #E2E8F0;
-    padding: 4px;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
 }
+QFrame#DateCalendar QLabel { background: transparent; }
 
-QCalendarWidget QToolButton {
-    background-color: transparent;
-    color: #0F172A;
+/* ‹ › — прозорі «ghost»-кнопки; колір шеврона = color */
+QToolButton#DateNav {
+    background: transparent;
+    color: #475569;
     border: none;
     border-radius: 6px;
-    padding: 4px 8px;
+}
+QToolButton#DateNav:hover { background-color: #F1F5F9; color: #0F172A; }
+QToolButton#DateNav:pressed { background-color: #E2E8F0; }
+QToolButton#DateNav:disabled { background: transparent; color: #CBD5E1; }
+
+/* Випадні списки місяця й року в шапці */
+QComboBox#DateCaption {
+    background: transparent;
+    color: #0F172A;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 0 4px 8px;
     font-weight: 600;
 }
-
-QCalendarWidget QToolButton:hover {
+QComboBox#DateCaption:hover { background-color: #F1F5F9; }
+QComboBox#DateCaption:focus { border: 1px solid #0D9488; padding: 4px 0 4px 8px; }
+QComboBox#DateCaption::drop-down { border: none; width: 20px; }
+QComboBox#DateCaption::down-arrow { image: none; }
+/* Сам список: компактні рядки без розділювачів (перекриває загальний стиль QComboBox) */
+QComboBox#DateCaption QAbstractItemView {
+    border: 1px solid #E2E8F0;
+    padding: 4px;
+}
+QComboBox#DateCaption QAbstractItemView::item {
+    min-height: 28px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+}
+QComboBox#DateCaption QAbstractItemView::item:hover,
+QComboBox#DateCaption QAbstractItemView::item:selected {
     background-color: #F0FDFA;
     color: #0F766E;
 }
 
-QCalendarWidget QToolButton::menu-indicator {
-    image: none;
+QLabel#DateWeekday {
+    color: #64748B;
+    font-size: 12px;
+    padding: 2px 0;
 }
 
-QCalendarWidget QSpinBox {
-    background-color: #FFFFFF;
-    border: 1px solid #CBD5E1;
-    border-radius: 6px;
-    padding: 2px 6px;
-}
-
-QCalendarWidget QAbstractItemView:enabled {
-    background-color: #FFFFFF;
+/* Клітинка дня. Порядок важливий: selected іде після today й outside. */
+QPushButton#DateDay {
+    background: transparent;
     color: #0F172A;
-    selection-background-color: #0D9488;
-    selection-color: #FFFFFF;
-    outline: 0;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    padding: 0;
+    font-size: 13px;
 }
-
-QCalendarWidget QAbstractItemView:disabled {
-    color: #CBD5E1;
-}
+QPushButton#DateDay:hover { background-color: #F1F5F9; }
+QPushButton#DateDay[outside="true"] { color: #94A3B8; }
+QPushButton#DateDay[today="true"] { background-color: #F1F5F9; font-weight: 600; }
+QPushButton#DateDay[selected="true"] { background-color: #0D9488; color: #FFFFFF; font-weight: 600; }
+QPushButton#DateDay[selected="true"]:hover { background-color: #0F766E; }
+QPushButton#DateDay[keyboard="true"] { border-color: #5EEAD4; }
+QPushButton#DateDay:disabled { background: transparent; color: #CBD5E1; border-color: transparent; }
 
 QMenu {
     background-color: #FFFFFF;
