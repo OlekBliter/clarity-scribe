@@ -20,6 +20,18 @@ from src.app.ui.widgets.card import Card
 from src.app.ui.widgets.source_chip import SourceChip
 from src.app.ui.widgets.flow_layout import FlowLayout
 
+_UNKNOWN_ORIGIN = "__unknown__"
+
+
+def _origin_key(origin: Any) -> str:
+    """Normalize plan origin into a known key or the unknown fallback bucket."""
+    return origin if origin in S.PLAN_ORIGINS else _UNKNOWN_ORIGIN
+
+
+def _origin_order() -> list[str]:
+    """Display order for grouped plan sections."""
+    return [*S.PLAN_ORIGINS.keys(), _UNKNOWN_ORIGIN]
+
 
 class CopyButton(QPushButton):
     """Copy-style button that briefly confirms the action, keeping a stable width."""
@@ -91,9 +103,11 @@ class SoapPanel(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.editors: dict[str, AutoHeightTextEdit] = {}
         self._section_paths: dict[str, list[str]] = {}
-        self._plan_blocks: dict[int, QFrame] = {}      # saved plan items by index
-        self._removed_plan: set[int] = set()           # saved doctor-added items marked for removal
-        self._new_plan: list[tuple[QFrame, AutoHeightTextEdit]] = []  # not saved yet
+        self._plan_groups: dict[str, tuple[QFrame, QVBoxLayout]] = {}
+        self._plan_item_widgets: dict[int, QWidget] = {}  # saved plan item rows by original index
+        self._plan_item_origins: dict[int, str] = {}     # saved plan item origin key by index
+        self._removed_plan: set[int] = set()             # saved doctor-added items marked for removal
+        self._new_plan: list[tuple[QWidget, AutoHeightTextEdit]] = []  # not saved yet
         self._plan_box: QVBoxLayout | None = None
         self._plan_empty: QLabel | None = None
         self.setMinimumWidth(M.SESSION_COLUMN_MIN_WIDTH)
@@ -110,7 +124,9 @@ class SoapPanel(QScrollArea):
             old.deleteLater()
         self.editors.clear()
         self._section_paths.clear()
-        self._plan_blocks.clear()
+        self._plan_groups.clear()
+        self._plan_item_widgets.clear()
+        self._plan_item_origins.clear()
         self._removed_plan.clear()
         self._new_plan.clear()
         body = QWidget()
@@ -127,18 +143,23 @@ class SoapPanel(QScrollArea):
             if key == "plan":
                 plan = soap.get("plan", [])
                 self._plan_box = box
+                for origin_key in _origin_order():
+                    group_block, group_layout = self._plan_group(origin_key)
+                    self._plan_groups[origin_key] = (group_block, group_layout)
+                    box.addWidget(group_block)
                 for index, item in enumerate(plan):
-                    title, variant = S.PLAN_ORIGINS.get(
-                        item.get("origin"), (S.PLAN_UNKNOWN, "neutral"))
-                    own = editable and item.get("origin") == "doctor_added"
-                    block, inner = self._plan_block(title, variant, remove=(
+                    origin_key = _origin_key(item.get("origin"))
+                    _group_block, group_layout = self._plan_groups[origin_key]
+                    own = editable and origin_key == "doctor_added"
+                    row, row_layout = self._plan_item_row(remove=(
                         (lambda _c=False, i=index: self._remove_saved(i)) if own else None))
-                    self._editor(inner, f"plan[{index}].text", item.get("text", ""),
+                    self._editor(row_layout, f"plan[{index}].text", item.get("text", ""),
                                  editable, key, heading)
-                    self._plan_blocks[index] = block
-                    box.addWidget(block)
+                    group_layout.addWidget(row)
+                    self._plan_item_widgets[index] = row
+                    self._plan_item_origins[index] = origin_key
                 self._plan_empty = self._label(box, S.SESSION_EMPTY_SECTION, "Muted")
-                self._plan_empty.setVisible(not plan)
+                self._refresh_plan_visibility()
                 if editable:
                     add = outline_button(S.SOAP_PLAN_ADD)
                     add.clicked.connect(self._add_plan_item)
@@ -192,7 +213,7 @@ class SoapPanel(QScrollArea):
         return data
 
     def _plan_items(self) -> list[dict[str, Any]]:
-        """Plan as shown now: saved items (edited, minus removed) plus the doctor's new ones."""
+        """Plan preserving backend indices: saved items (minus removed) plus new ones."""
         items = []
         for index, item in enumerate(self._displayed_soap.get("plan", [])):
             if index in self._removed_plan:
@@ -200,7 +221,7 @@ class SoapPanel(QScrollArea):
             item = deepcopy(item)
             item["text"] = self.editors[f"plan[{index}].text"].toPlainText()
             items.append(item)
-        for _block, editor in self._new_plan:
+        for _row, editor in self._new_plan:
             text = editor.toPlainText().strip()
             if text:
                 items.append({"text": text, "origin": "doctor_added"})
@@ -210,7 +231,7 @@ class SoapPanel(QScrollArea):
         """Structural plan edits for the facade: removals (last index first), then additions."""
         edits = [{"path": f"plan[{index}].remove", "new_value": None}
                  for index in sorted(self._removed_plan, reverse=True)]
-        for _block, editor in self._new_plan:
+        for _row, editor in self._new_plan:
             text = editor.toPlainText().strip()
             if text:
                 edits.append({"path": "plan[new]", "new_value": text})
@@ -220,9 +241,9 @@ class SoapPanel(QScrollArea):
         """Text paths of saved items marked for removal (their text edits must not be sent)."""
         return {f"plan[{index}].text" for index in self._removed_plan}
 
-    def _plan_block(self, title: str, variant: str, remove=None) -> tuple[QFrame, QVBoxLayout]:
-        """Badge (+ optional remove link) and text share one block, so the status clearly
-        belongs to the item below it."""
+    def _plan_group(self, origin_key: str) -> tuple[QFrame, QVBoxLayout]:
+        """Container with a single origin badge shared by all items of that origin."""
+        title, variant = S.PLAN_ORIGINS.get(origin_key, (S.PLAN_UNKNOWN, "neutral"))
         block = QFrame()
         block.setObjectName("PlanItem")
         inner = QVBoxLayout(block)
@@ -231,32 +252,42 @@ class SoapPanel(QScrollArea):
         head = QHBoxLayout()
         head.addWidget(Badge(title, variant), alignment=Qt.AlignmentFlag.AlignLeft)
         head.addStretch()
+        inner.addLayout(head)
+        return block, inner
+
+    def _plan_item_row(self, remove=None) -> tuple[QWidget, QVBoxLayout]:
+        """Single plan item container inside its origin group, with an optional remove action."""
+        row = QWidget()
+        inner = QVBoxLayout(row)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.setSpacing(M.SPACING_SMALL)
         if remove is not None:
+            actions = QHBoxLayout()
+            actions.addStretch()
             button = QPushButton(S.SOAP_PLAN_REMOVE)
             button.setObjectName("LinkButton")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(remove)
-            head.addWidget(button)
-        inner.addLayout(head)
-        return block, inner
+            actions.addWidget(button)
+            inner.addLayout(actions)
+        return row, inner
 
     def _add_plan_item(self) -> None:
-        """Append an empty editable item of the doctor's own (saved with Save/Approve)."""
-        title, variant = S.PLAN_ORIGINS["doctor_added"]
+        """Append an empty editable item under the doctor-added group."""
         holder: list = []
-        block, inner = self._plan_block(
-            title, variant, remove=lambda _c=False: self._remove_new(holder[0]))
+        row, inner = self._plan_item_row(
+            remove=lambda _c=False: self._remove_new(holder[0]))
         editor = AutoHeightTextEdit("", True)
         editor.setPlaceholderText(S.SOAP_PLAN_NEW_PLACEHOLDER)
         editor.setAccessibleName(S.SOAP_SECTIONS[-1][1])
         editor.textChanged.connect(self.plan_changed.emit)
         inner.addWidget(editor)
-        entry = (block, editor)
+        entry = (row, editor)
         holder.append(entry)
         self._new_plan.append(entry)
-        # keep the "add" button last: insert before it
-        self._plan_box.insertWidget(self._plan_box.count() - 1, block)
-        self._refresh_plan_empty()
+        _group_block, group_layout = self._plan_groups["doctor_added"]
+        group_layout.addWidget(row)
+        self._refresh_plan_visibility()
         editor.setFocus()
         self.plan_changed.emit()
 
@@ -265,24 +296,38 @@ class SoapPanel(QScrollArea):
             self._new_plan.remove(entry)
             entry[0].hide()
             entry[0].deleteLater()
-            self._refresh_plan_empty()
+            self._refresh_plan_visibility()
             self.plan_changed.emit()
 
     def _remove_saved(self, index: int) -> None:
         self._removed_plan.add(index)
-        self._plan_blocks[index].hide()
-        self._refresh_plan_empty()
+        self._plan_item_widgets[index].hide()
+        self._refresh_plan_visibility()
         self.plan_changed.emit()
 
-    def _refresh_plan_empty(self) -> None:
+    def _refresh_plan_visibility(self) -> None:
+        """Show only origin groups that currently have visible items."""
+        visible_origins = {
+            origin_key
+            for index, origin_key in self._plan_item_origins.items()
+            if index not in self._removed_plan
+        }
+        if self._new_plan:
+            visible_origins.add("doctor_added")
+        for origin_key, (block, _layout) in self._plan_groups.items():
+            block.setVisible(origin_key in visible_origins)
         if self._plan_empty is not None:
-            self._plan_empty.setVisible(not (self._new_plan or any(
-                i not in self._removed_plan for i in self._plan_blocks)))
+            self._plan_empty.setVisible(not visible_origins)
 
     def section_text(self, key: str) -> str:
         """Return the current (possibly edited) text of one SOAP block."""
         if key == "plan":
-            texts = [item["text"].strip() for item in self._plan_items()]
+            order = _origin_order()
+            grouped = sorted(
+                self._plan_items(),
+                key=lambda item: order.index(_origin_key(item.get("origin"))),
+            )
+            texts = [item["text"].strip() for item in grouped]
             return "\n".join(S.SOAP_PLAN_LINE.format(text=text) for text in texts if text)
         paths = self._section_paths.get(key, [])
         texts = [self.editors[path].toPlainText().strip() for path in paths]
