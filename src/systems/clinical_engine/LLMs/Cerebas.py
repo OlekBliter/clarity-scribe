@@ -3,7 +3,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from src.schemas import contracts
-from src.systems.clinical_engine.LLMs.OpenAICompatibleLLM import OpenAICompatibleLLM
+from .OpenAICompatible import OpenAICompatibleLLM
 
 
 class Cerebras(OpenAICompatibleLLM):
