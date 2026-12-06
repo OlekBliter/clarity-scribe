@@ -50,6 +50,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self._activity = QPushButton()
         self._activity.setObjectName("OutlineButton")
+        self._activity.setProperty("flatTop", True)
         self._activity.clicked.connect(self._open_active)
         self._activity.hide()
         content_layout.addWidget(self._activity)
