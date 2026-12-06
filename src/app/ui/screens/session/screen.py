@@ -65,6 +65,7 @@ class SessionScreen(BaseScreen):
         self._originals: dict[str, str | list[int]] = {}
         self._busy = False
         self.view.soap.sources_changed.connect(self._update_actions)
+        self.view.soap.plan_changed.connect(self._update_actions)
         self.view.save.clicked.connect(self._save)
         self.view.approve.clicked.connect(self._approve)
         self.view.delete.set_actions([(S.ROW_MENU_DELETE, self._delete)])
@@ -204,13 +205,16 @@ class SessionScreen(BaseScreen):
 
     def _edits(self) -> list[dict[str, Any]]:
         edits = []
+        skip = self.view.soap.removed_plan_paths()  # items being removed: no point editing them
         for path, editor in self.view.soap.editors.items():
             text = editor.toPlainText()
-            if text != self._originals[path]:
+            if path not in skip and text != self._originals[path]:
                 edits.append({"path": path, "new_value": text})
         ids = self._source_ids()
         if ids != self._originals["subjective.source_segments"]:
             edits.append({"path": "subjective.source_segments", "new_value": ids})
+        # Plan items the doctor added or removed: sent after the text edits (indices stay valid)
+        edits.extend(self.view.soap.plan_edits())
         return edits
 
     def _update_actions(self) -> None:
@@ -263,12 +267,26 @@ class SessionScreen(BaseScreen):
             self._toast(S.SESSION_NO_EDITS)
             return
 
+        plan_changed = bool(self.view.soap.plan_edits())
+        if plan_changed:
+            # The plan's structure changes, so the form is rebuilt from what was saved;
+            # keep it frozen meanwhile so nothing typed during the save is lost.
+            self.view.soap.setEnabled(False)
+
         def saved(_result):
-            self._originals.update((edit["path"], edit["new_value"]) for edit in edits)
+            if plan_changed:
+                self.view.soap.setEnabled(True)
+                self._render_soap(self.view.soap.export_data())
+            else:
+                self._originals.update((edit["path"], edit["new_value"]) for edit in edits)
             self._toast(S.SESSION_SAVED)
 
+        def failed(error):
+            self.view.soap.setEnabled(True)
+            self._action_error(error)
+
         self._request(self.facade.save_soap, self.session_id, edits,
-                      self.review_started_at, success=saved)
+                      self.review_started_at, success=saved, failure=failed)
 
     def _approve(self) -> None:
         edits = self._edits()

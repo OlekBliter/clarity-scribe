@@ -185,7 +185,8 @@ class ClarityScribeFacade(ABC):
                              "chips": [{"metric": str, "value": float, "baseline": float | None,
                                         "arrow": "up" | "down" | None}]},
                "assessment": {"text": str, "basis": "doctor_stated" | "model_synthesis"},
-               "plan": [{"text": str, "origin": "doctor_stated" | "recommended"}]}``
+               "plan": [{"text": str,
+                        "origin": "doctor_stated" | "recommended" | "doctor_added"}]}``
         """
 
     @abstractmethod
@@ -196,9 +197,14 @@ class ClarityScribeFacade(ABC):
 
         Args:
             edits: ``[{"path": "subjective.text" | "subjective.source_segments"
-                       | "objective.text" | "assessment.text" | "plan[<i>].text",
+                       | "objective.text" | "assessment.text" | "plan[<i>].text"
+                       | "plan[new]" | "plan[<i>].remove",
                        "new_value": ...}]``. ``subjective.source_segments`` accepts
                        a list of currently attached segment IDs; ``[]`` removes all sources.
+                       ``plan[new]`` (``new_value`` = text) appends a plan item of the doctor's own
+                       (origin ``doctor_added``); ``plan[<i>].remove`` deletes item ``i``, allowed only
+                       for items with that origin. Send text edits first, then removals (highest
+                       index first), then additions.
             review_started_at: When the doctor opened the screen.
 
         Raises:

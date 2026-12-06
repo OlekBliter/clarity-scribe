@@ -121,7 +121,11 @@ SOAP_COPY_BLOCK = "Копіювати блок: {title}"
 SOAP_PLAN_LINE = "– {text}"
 SOAP_BIOMARKER_HINT = "*Підказка за біомаркерами, не є діагнозом"
 PLAN_ORIGINS = {"doctor_stated": ("Озвучено лікарем", "success"),
-                "recommended": ("Рекомендовано", "warning")}
+                "recommended": ("Рекомендовано", "warning"),
+                "doctor_added": ("Додано лікарем", "info")}
+SOAP_PLAN_ADD = "+ Додати пункт"
+SOAP_PLAN_NEW_PLACEHOLDER = "Введіть свій пункт плану"
+SOAP_PLAN_REMOVE = "Видалити"
 PLAN_UNKNOWN = "Походження не вказано"
 METRIC_TITLES = {"pause_ratio": "Тривалість пауз",
                  "speech_rate_syllables_per_sec": "Темп мовлення",

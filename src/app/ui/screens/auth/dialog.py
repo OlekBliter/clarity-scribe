@@ -65,6 +65,9 @@ class AuthDialog(QDialog):
         self.setModal(True)
         self.setFixedWidth(metrics.AUTH_DIALOG_WIDTH)  # розмір далі задає _fit()
         self._busy = False
+        self._closed = False        # після закриття вікно більше не перераховує розмір
+        self._fit_pending = False   # один відкладений перерахунок, а не черга
+        self._fitting = False
         self._lock_left = 0
         self._lock_timer = QTimer(self)
         self._lock_timer.setInterval(1000)
@@ -231,7 +234,8 @@ class AuthDialog(QDialog):
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt API)
         # будь-яка зміна вмісту сторінки (з'явився/зник текст помилки) → перерахувати розмір
-        if event.type() == QEvent.Type.LayoutRequest:
+        if (event.type() == QEvent.Type.LayoutRequest and not self._fitting
+                and obj is self._stack.currentWidget()):
             self._fit_later()
         return super().eventFilter(obj, event)
 
@@ -240,7 +244,15 @@ class AuthDialog(QDialog):
         self._fit_later()
 
     def _fit_later(self, *_args) -> None:
+        if self._closed or self._fit_pending:
+            return
+        self._fit_pending = True
         QTimer.singleShot(0, self._fit)
+
+    def done(self, result: int) -> None:
+        # Без цього відкладені перерахунки жили б і після входу та гальмували головне вікно
+        self._closed = True
+        super().done(result)
 
     def _fit(self) -> None:
         """Розмір вікна = розмір поточної сторінки; вікно не можна розтягнути.
@@ -248,6 +260,16 @@ class AuthDialog(QDialog):
         QStackedWidget не вміє рахувати висоту тексту з переносом (рядки обрізались би),
         тому висоту сторінки рахуємо тут для фіксованої ширини й задаємо вікну.
         """
+        self._fit_pending = False
+        if self._closed or self._fitting:
+            return
+        self._fitting = True
+        try:
+            self._fit_now()
+        finally:
+            self._fitting = False
+
+    def _fit_now(self) -> None:
         width = metrics.AUTH_DIALOG_WIDTH - 2 * metrics.AUTH_DIALOG_PADDING
         page = self._stack.currentWidget()
         inner = page.layout()
@@ -258,16 +280,16 @@ class AuthDialog(QDialog):
             page.ensurePolished()
             for child in page.findChildren(QWidget):
                 child.ensurePolished()
-            inner.invalidate()
             inner.activate()
             height = max(inner.sizeHint().height(), inner.minimumSize().height())
             if inner.hasHeightForWidth():
                 height = max(height, inner.totalHeightForWidth(width),
                              inner.minimumHeightForWidth(width))
-        self._stack.setFixedHeight(height)
         total = (2 * metrics.AUTH_DIALOG_PADDING + self._brand.sizeHint().height()
                  + self._root.spacing() + height)
-        self.setFixedSize(metrics.AUTH_DIALOG_WIDTH, total)
+        if self._stack.height() != height or self.height() != total:  # без зайвих подій розкладки
+            self._stack.setFixedHeight(height)
+            self.setFixedSize(metrics.AUTH_DIALOG_WIDTH, total)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt API)
         if event.key() == Qt.Key.Key_Escape:
