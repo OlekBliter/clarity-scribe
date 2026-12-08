@@ -296,6 +296,11 @@ QPushButton#OutlineButton:disabled, QPushButton#DangerButton:disabled {
     border-color: #E2E8F0;
 }
 
+QPushButton#OutlineButton[flatTop="true"] {
+    border-top-left-radius: 0px;
+    border-top-right-radius: 0px;
+}
+
 /* ===================================================================
    7. КАРТКИ ТА КОНТЕЙНЕРИ (Cards)
    =================================================================== */
