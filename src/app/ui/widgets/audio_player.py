@@ -10,11 +10,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QHBoxLayout, QLabel,
+    QFrame, QHBoxLayout, QLabel,
     QPushButton, QSlider, QWidget,
 )
 
 from src.app.ui import metrics as M, strings as S
+from src.app.ui.widgets.select import Select
 
 
 class _GlyphButton(QPushButton):
@@ -90,25 +91,12 @@ class _GlyphButton(QPushButton):
         painter.end()
 
 
-class _SpeedChip(QComboBox):
-    """Playback-rate combo styled as a pill, with a painted chevron.
+class _SpeedChip(Select):
+    """Playback-rate select styled as a pill (QComboBox#AudioSpeed in theme.qss)."""
 
-    The icon set has no arrow asset, so the chevron is drawn in the QSS text color.
-    """
-
-    def paintEvent(self, event) -> None:
-        """Draw the QSS pill, then a small chevron at the right edge."""
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(self.palette().buttonText().color(), 1.6, Qt.PenStyle.SolidLine,
-                            Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        x = self.width() - M.AUDIO_CHEVRON_INSET
-        y = self.height() / 2.0
-        half = M.AUDIO_CHEVRON_HALF
-        painter.drawPolyline([QPointF(x - half, y - half / 2), QPointF(x, y + half / 2),
-                              QPointF(x + half, y - half / 2)])
-        painter.end()
+    chevron_inset = M.AUDIO_CHEVRON_INSET
+    chevron_size = 2 * M.AUDIO_CHEVRON_HALF
+    chevron_muted = False
 
 
 class AudioPlayer(QFrame):

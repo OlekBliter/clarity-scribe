@@ -21,8 +21,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QLabel, QLineEdit, QPlainTe
                                QVBoxLayout, QWidget)
 
 from src.app.ui import metrics, strings, validation
-from src.app.ui.qt_helpers import fit_combo_popup, repolish
+from src.app.ui.qt_helpers import repolish
 from src.app.ui.widgets.date_field import DateField
+from src.app.ui.widgets.select import Select
 
 
 class ChoiceWithOther(QWidget):
@@ -33,12 +34,11 @@ class ChoiceWithOther(QWidget):
 
     def __init__(self, options: tuple[str, ...], other_placeholder: str, parent=None) -> None:
         super().__init__(parent)
-        self._combo = QComboBox()
+        self._combo = Select()
         self._combo.addItems(options)
         self._combo.addItem(strings.CHOICE_OTHER)
         self._combo.setPlaceholderText(strings.CHOICE_PLACEHOLDER)
         self._combo.setCurrentIndex(-1)
-        fit_combo_popup(self._combo)
         self._other = QLineEdit()
         self._other.setPlaceholderText(other_placeholder)
         self._other.setMaxLength(metrics.OTHER_MAX_LEN * 2)  # запас під зайві пробіли

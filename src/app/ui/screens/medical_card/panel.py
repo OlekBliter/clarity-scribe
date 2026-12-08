@@ -10,10 +10,10 @@ from PySide6.QtWidgets import (
     QScrollArea, QVBoxLayout, QWidget,
 )
 from src.app.ui import metrics as M, strings as S, validation
-from src.app.ui.qt_helpers import fit_combo_popup
 from src.app.ui.widgets.buttons import secondary_button
 from src.app.ui.widgets.date_field import DateField
 from src.app.ui.widgets.form_field import FormField
+from src.app.ui.widgets.select import Select
 from src.app.ui.widgets.source_chip import SourceChip
 from src.app.ui.widgets.flow_layout import FlowLayout
 
@@ -86,13 +86,12 @@ class CardPanel(QFrame):
             column.addWidget(label(field["title"], "CardTitle"))
             if editable:
                 if key in BOOL_FIELDS or key == "contacts.emergency_consent" or key == "hypotheses.risk":
-                    editor = QComboBox()
+                    editor = Select()
                     editor.setPlaceholderText(S.MEDCARD_NONE)
                     options = S.MEDCARD_RISKS if key == "hypotheses.risk" else {True: S.MEDCARD_YES, False: S.MEDCARD_NO}
                     for code, caption in options.items():
                         editor.addItem(caption, code)
                     editor.setCurrentIndex(editor.findData(value) if value is not None else -1)
-                    fit_combo_popup(editor)
                 elif key == "contacts.birth_date":
                     editor = DateField(allow_empty=True)
                     editor.setMaximumDate(QDate.currentDate())

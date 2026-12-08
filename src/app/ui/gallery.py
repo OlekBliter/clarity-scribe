@@ -9,7 +9,7 @@ import sys
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton,
                                QScrollArea, QTextEdit, QVBoxLayout, QWidget)
 
@@ -22,6 +22,7 @@ from src.app.ui.widgets.card import Card, ListItemCard
 from src.app.ui.widgets.confirm import confirm_destructive
 from src.app.ui.widgets.date_field import DateField
 from src.app.ui.widgets.form_field import ChoiceWithOther, FormField
+from src.app.ui.widgets.select import Select
 from src.app.ui.widgets.toast import Toast
 
 
@@ -92,7 +93,7 @@ class Gallery(QWidget):
         col.addWidget(_section("Поля вводу"))
         name = QLineEdit()
         name.setPlaceholderText("Введіть ім'я")
-        combo = QComboBox()
+        combo = Select()
         combo.addItems(["Telegram", "Телефон", "Email"])
         date = DateField()
         date.setDisplayFormat("dd.MM.yyyy")

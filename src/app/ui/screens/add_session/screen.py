@@ -21,7 +21,7 @@ import logging
 from typing import Any
 
 from PySide6.QtCore import QDate, Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea,
+from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea,
                                QVBoxLayout, QWidget)
 
 from src.app.ui import audio_meta, metrics, strings
@@ -35,8 +35,8 @@ from src.app.ui.widgets.drop_zone import DropZone
 from src.app.ui.widgets.file_info import file_meta
 from src.app.ui.widgets.stage_list import StageList
 from src.app.ui.widgets.date_field import DateField
+from src.app.ui.widgets.select import Select
 from src.app.workers.pipeline_worker import PipelineWorker
-from src.app.ui.qt_helpers import fit_combo_popup
 from src.app.ui.widgets.action_icon import ActionIcon
 
 log = logging.getLogger(__name__)
@@ -204,9 +204,8 @@ class AddSessionScreen(BaseScreen):
         self._drop.file_cleared.connect(self._on_file_cleared)
         self._drop.file_rejected.connect(lambda text: show_error(self, text))
 
-        self._lang = QComboBox()
+        self._lang = Select()
         self._lang.addItem(strings.ADD_LANG_UK, "uk")
-        fit_combo_popup(self._lang)
         self._lang.currentIndexChanged.connect(lambda _i: self._update_meta())
         self._date = DateField()
 

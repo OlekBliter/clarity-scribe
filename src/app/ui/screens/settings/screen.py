@@ -17,7 +17,6 @@ from typing import Any
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -29,11 +28,11 @@ from PySide6.QtWidgets import (
 )
 
 from src.app.ui import metrics, strings
-from src.app.ui.qt_helpers import fit_combo_popup
 from src.app.ui.router import Route
 from src.app.ui.screens.base import BaseScreen
 from src.app.ui.widgets.badge import Badge
 from src.app.ui.widgets.buttons import outline_button, primary_button, secondary_button
+from src.app.ui.widgets.select import Select
 from src.app.ui.screens.settings.backup_widgets import (
     BackupActionRow,
     backup_note,
@@ -146,9 +145,8 @@ class SettingsScreen(BaseScreen):
         layout.addLayout(badges_row)
 
         layout.addWidget(QLabel(strings.SETTINGS_LANGUAGE_LABEL))
-        self._language_combo = QComboBox()
+        self._language_combo = Select()
         self._language_combo.addItem(strings.SETTINGS_LANGUAGE_UK)
-        fit_combo_popup(self._language_combo)
         layout.addWidget(self._language_combo)
 
         input_note = QLabel(strings.SETTINGS_INPUT_NOTE)
@@ -177,9 +175,8 @@ class SettingsScreen(BaseScreen):
         layout.addLayout(anon_row)
 
         layout.addWidget(QLabel(strings.SETTINGS_LLM_PROVIDER_LABEL))
-        self._provider_combo = QComboBox()
-        self._provider_combo.addItems(strings.SETTINGS_LLM_PROVIDERS)
-        fit_combo_popup(self._provider_combo)
+        self._provider_combo = Select()
+        self._provider_combo.addItems(list(strings.SETTINGS_LLM_PROVIDERS.values()))
         layout.addWidget(self._provider_combo)
 
         layout.addWidget(QLabel(strings.SETTINGS_API_KEY_LABEL))
