@@ -332,7 +332,7 @@ class MedicalCardScreen(BaseScreen):
             return
         edits = [{"path": key, "new_value": value} for key, value in self._drafts.items()
                  if not key.startswith("contacts.")]
-        contacts = {k.split(".", 1)[1]: v for k, value in self._drafts.items() if k.startswith("contacts.")}
+        contacts = {k.split(".", 1)[1]: value for k, value in self._drafts.items() if k.startswith("contacts.")}
         evidence = {key: [s["segment_id"] for s in sources] for key, sources in self._source_edits.items()}
         action = self.facade.approve_card if approve else self.facade.save_card
         if contacts or evidence:
