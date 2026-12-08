@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from typing import Any, Optional
 
@@ -40,25 +41,35 @@ class Gemini(LLM):
         if not key or not key.strip():
             raise MissingApiKey()
         options = types.HttpOptions(timeout=60_000)
-        with genai.Client(api_key=key, http_options=options) as client:
-            async with client.aio as api:
-                for attempt in range(2):
-                    try:
-                        return await api.models.generate_content(
-                            model=self.model_name, contents=prompt, config=config,
-                        )
-                    except APIError as exc:
-                        if exc.code in (401, 403) or (
-                            exc.code == 400 and "api key" in str(exc.message).lower()
-                        ):
-                            raise ProviderFailure("key_rejected") from exc
-                        if exc.code == 429:
-                            raise ProviderFailure("rate_limit") from exc
-                        if exc.code not in (500, 502, 503, 504):
-                            raise ProviderFailure("provider_request") from exc
-                        if attempt:
-                            raise ProviderFailure("provider_busy") from exc
-                        await asyncio.sleep(1)
+        client = genai.Client(api_key=key, http_options=options)
+        api = client.aio
+        try:
+            for attempt in range(2):
+                try:
+                    return await api.models.generate_content(
+                        model=self.model_name, contents=prompt, config=config,
+                    )
+                except APIError as exc:
+                    if exc.code in (401, 403) or (
+                        exc.code == 400 and "api key" in str(exc.message).lower()
+                    ):
+                        raise ProviderFailure("key_rejected") from exc
+                    if exc.code == 429:
+                        raise ProviderFailure("rate_limit") from exc
+                    if exc.code not in (500, 502, 503, 504):
+                        raise ProviderFailure("provider_request") from exc
+                    if attempt:
+                        raise ProviderFailure("provider_busy") from exc
+                    await asyncio.sleep(1)
+        finally:
+            try:
+                aclose = getattr(api, "aclose", None)
+                if aclose is not None:
+                    await aclose()
+            finally:
+                close = getattr(client, "close", None)
+                if close is not None:
+                    close()
 
     def query(
             self,
@@ -70,10 +81,16 @@ class Gemini(LLM):
         target_schema = schema or self.response_schema
         if target_schema:
             # Send JSON Schema directly so Gemini receives unions and nullable fields.
-            config["response_json_schema"] = (
+            json_schema = (
                 target_schema if isinstance(target_schema, dict)
                 else TypeAdapter(target_schema).json_schema()
             )
+
+            if "response_json_schema" in types.GenerateContentConfig.model_fields:
+                config["response_json_schema"] = json_schema
+            else:
+                instruction = "Return only JSON matching this schema:\n" + json.dumps(json_schema, ensure_ascii=False)
+                system_instruction = "\n\n".join(filter(None, (system_instruction, instruction)))
 
         if system_instruction:
             config["system_instruction"] = system_instruction
