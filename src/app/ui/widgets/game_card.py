@@ -62,6 +62,7 @@ class GameCard(QFrame):
 
     def new_game(self) -> None:
         """Почати нову партію та прибрати картку попереднього результату."""
+        self._field_stack.setCurrentWidget(self.game)
         self._result_overlay.hide()
         self.game.new_game()
 
@@ -115,4 +116,5 @@ class GameCard(QFrame):
             self._result_label.setText(strings.GAME_WON.format(count=moves))
         else:
             self._result_label.setText(strings.GAME_LOST)
+        self._field_stack.setCurrentWidget(self._result_overlay)
         self._result_overlay.show()
