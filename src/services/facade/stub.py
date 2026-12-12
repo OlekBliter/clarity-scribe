@@ -189,6 +189,7 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             "channels_swapped": False,
             "language": "uk",
             "llm_provider": "gemini",
+            "show_game": True,
             "has_api_key": False,
         }
         self._saved_providers: set[str] = set()
@@ -815,7 +816,8 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
     def save_settings(self, channels_swapped: bool,
                       language: str,
                       llm_provider: str,
-                      api_key: str | None = None) -> None:
+                      api_key: str | None = None,
+                      show_game: bool = True) -> None:
         """Update the in-memory settings; nothing is written to disk.
 
         A non-empty ``api_key`` sets ``has_api_key``; ``None`` or an empty
@@ -829,6 +831,7 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
             self._settings["channels_swapped"] = bool(channels_swapped)
             self._settings["language"] = language
             self._settings["llm_provider"] = llm_provider
+            self._settings["show_game"] = bool(show_game)
             if (api_key or "").strip():
                 self._saved_providers.add(llm_provider)
             self._settings["has_api_key"] = llm_provider in self._saved_providers

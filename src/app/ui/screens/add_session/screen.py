@@ -62,6 +62,10 @@ class AddSessionScreen(BaseScreen):
         self._game_mode = False
         self._game_completed = False
         self._game_side_width: int | None = None
+        self._show_game = True
+        self._game_settings_loaded = False
+        self._game_settings_pending = False
+        self._game_settings_request = 0
 
         root = QVBoxLayout(self)
         root.setContentsMargins(*(metrics.CONTENT_MARGIN,) * 4)
@@ -282,6 +286,33 @@ class AddSessionScreen(BaseScreen):
         self.call(self.facade.get_audio_info, session_id, on_success=loaded,
                   on_error=lambda exc: self._processing_file_failed(request, exc))
 
+    def _load_game_setting(self) -> None:
+        self._game_settings_request += 1
+        request = self._game_settings_request
+        self._game_settings_loaded = False
+        self._game_settings_pending = True
+        self.call(
+            self.facade.get_settings,
+            on_success=lambda settings: self._apply_game_setting(settings, request),
+            on_error=lambda exc: self._game_setting_failed(exc, request),
+        )
+
+    def _apply_game_setting(self, settings: dict, request: int) -> None:
+        if request != self._game_settings_request:
+            return
+        self._game_settings_pending = False
+        self._game_settings_loaded = True
+        self._show_game = bool(settings["show_game"])
+        if self._pipeline_active:
+            self._set_game_mode(False if self._show_game else None)
+
+    def _game_setting_failed(self, exc: BaseException, request: int) -> None:
+        if request != self._game_settings_request:
+            return
+        self._game_settings_pending = False
+        self._game_settings_loaded = False
+        show_error(self, exc)
+
     def _processing_file_failed(self, request: int, exc: BaseException) -> None:
         if request == self._game_file_request:
             self._set_processing_file(None)
@@ -367,10 +398,11 @@ class AddSessionScreen(BaseScreen):
 
     # ------------------------------------------------------------------ режими
     def on_open(self, **params: Any) -> None:
+        self._load_game_setting()
         if self.is_processing():
+            self._set_game_mode(None)
             self._show_progress_mode(resumed=True)
-            if self._pipeline_active or (self._worker is not None and self._worker.isRunning()):
-                self._set_game_mode(False)
+            if self._pipeline_active:
                 if self._game_file_path is None and self._session_id is not None:
                     self._load_processing_file(self._session_id)
             self._refresh_state()
@@ -534,7 +566,12 @@ class AddSessionScreen(BaseScreen):
         self._worker.failed.connect(self._on_failed)
         self._worker.finished.connect(self._worker_finished)
         self._worker.start()
-        self._set_game_mode(False)
+        if self._game_settings_loaded:
+            self._set_game_mode(False if self._show_game else None)
+        else:
+            self._set_game_mode(None)
+            if not self._game_settings_pending:
+                self._load_game_setting()
         self._notify_activity()
         self._refresh_state()
 

@@ -323,6 +323,8 @@ SOURCE_REMOVE = "Видалити"
 SETTINGS_TITLE = "Налаштування застосунку"
 
 SETTINGS_CARD_AUDIO = "Аудіо та канали"
+SETTINGS_CARD_GAME = "Інтерфейс"
+SETTINGS_SHOW_GAME = "Показувати гру під час обробки"
 SETTINGS_CHANNELS_LABEL = "Канали запису (за замовчуванням)"
 SETTINGS_CHANNEL_FMT = "Канал {index} • {role}"
 SETTINGS_ROLE_DOCTOR = "Лікар"
