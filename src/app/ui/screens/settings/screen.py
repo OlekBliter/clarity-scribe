@@ -2,7 +2,7 @@
 
 Фасад (методи, які використовує цей екран):
   get_settings()                                     поточні значення, шляхи, чи є ключ
-  save_settings(channels_swapped, language, llm_provider, api_key)
+  save_settings(channels_swapped, language, llm_provider, api_key, show_game)
   test_llm_connection(provider, api_key)             у фоні, ~10 с
   export_data(dest_path) / import_data(src_path)     резервна копія БД + аудіо, у фоні
 
@@ -17,6 +17,7 @@ from typing import Any
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -66,6 +67,7 @@ class SettingsScreen(BaseScreen):
         content.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         content.addWidget(self._build_audio_card())
+        content.addWidget(self._build_game_card())
         content.addWidget(self._build_privacy_card())
         content.addWidget(self._build_storage_card())
         content.addWidget(self._build_backup_card())
@@ -99,6 +101,7 @@ class SettingsScreen(BaseScreen):
 
     def _apply_settings(self, data: dict) -> None:
         self._channels_swapped = bool(data["channels_swapped"])
+        self._show_game_checkbox.setChecked(bool(data["show_game"]))
         self._update_channel_badges()
         self._provider_ids = list(data.get("providers") or ["gemini"])
         provider = str(data.get("llm_provider", "gemini")).lower()
@@ -154,6 +157,22 @@ class SettingsScreen(BaseScreen):
         input_note.setWordWrap(True)
         layout.addWidget(input_note)
 
+        return card
+
+    def _build_game_card(self) -> QFrame:
+        card = QFrame()
+        card.setObjectName("Card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
+        layout.setSpacing(metrics.SPACING)
+
+        title = QLabel(strings.SETTINGS_CARD_GAME)
+        title.setObjectName("CardTitle")
+        layout.addWidget(title)
+
+        self._show_game_checkbox = QCheckBox(strings.SETTINGS_SHOW_GAME)
+        self._show_game_checkbox.setChecked(True)
+        layout.addWidget(self._show_game_checkbox)
         return card
 
     def _build_privacy_card(self) -> QFrame:
@@ -313,6 +332,7 @@ class SettingsScreen(BaseScreen):
     def _on_reset(self) -> None:
         """Повертає форму до стандартних значень; у фасаді змінюється після «Зберегти»."""
         self._channels_swapped = False
+        self._show_game_checkbox.setChecked(True)
         self._update_channel_badges()
         self._language_combo.setCurrentIndex(0)
         self._provider_combo.setCurrentIndex(0)
@@ -323,7 +343,7 @@ class SettingsScreen(BaseScreen):
         self._save_btn.setEnabled(False)
         key = self._api_key_input.text().strip() or None  # порожній ключ = не змінювати
         self.call(self.facade.save_settings, self._channels_swapped, "uk",
-                  self._current_provider(), key,
+                  self._current_provider(), key, self._show_game_checkbox.isChecked(),
                   on_success=self._on_saved, on_error=self._on_save_error)
 
     def _on_saved(self, _result) -> None:
