@@ -18,11 +18,12 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QDate, Qt, QTimer
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea,
-                               QVBoxLayout, QWidget)
+                               QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from src.app.ui import audio_meta, metrics, strings
 from src.app.ui.errors import show_error
@@ -38,6 +39,7 @@ from src.app.ui.widgets.date_field import DateField
 from src.app.ui.widgets.select import Select
 from src.app.workers.pipeline_worker import PipelineWorker
 from src.app.ui.widgets.action_icon import ActionIcon
+from src.app.ui.widgets.game_card import GameCard
 
 log = logging.getLogger(__name__)
 _ISO_DATE = "yyyy-MM-dd"
@@ -55,6 +57,11 @@ class AddSessionScreen(BaseScreen):
         self._patient_name = ""
         self._generation = 0
         self._state_request = 0        # щоб ігнорувати застарілі відповіді стану
+        self._game_file_request = 0
+        self._game_file_path: str | None = None
+        self._game_mode = False
+        self._game_completed = False
+        self._game_side_width: int | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(*(metrics.CONTENT_MARGIN,) * 4)
@@ -89,6 +96,7 @@ class AddSessionScreen(BaseScreen):
         self._grid.setSpacing(metrics.SPACING)
         self._build_form()
         self._build_side()
+        self._build_game_widgets(content)
         self._relayout()
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -101,15 +109,38 @@ class AddSessionScreen(BaseScreen):
     def _relayout(self) -> None:
         g = self._grid
         top, bottom = Qt.AlignmentFlag.AlignTop, Qt.AlignmentFlag.AlignBottom
-        for w in (self._drop, self._controls, self._stages, self._actions):
+        for w in (self._drop, self._controls, self._stages, self._actions,
+                  self._game_area, self._processing_file_card):
             g.removeWidget(w)
         for i in range(5):
             g.setRowStretch(i, 0)
         for i in range(2):
             g.setColumnStretch(i, 0)
             g.setColumnMinimumWidth(i, 0)
-        panel = metrics.STAGES_PANEL_WIDTH
-        if self._wide and not self._form_hidden:
+        if self._game_mode:
+            panel = self._game_panel_width()
+            self._game_side_width = panel
+            self._game_area.setVisible(True)
+            self._processing_file_card.setVisible(True)
+            self._drop.hide()
+            self._controls.hide()
+            self._stages.show()
+            self._actions.hide()
+            self._game_area.setMinimumWidth(0)
+            self._processing_file_card.setFixedWidth(panel)
+            self._stages.setFixedWidth(panel)
+            g.addWidget(self._game_area, 0, 0, 2, 1, alignment=top)
+            g.addWidget(self._processing_file_card, 0, 1, alignment=top)
+            g.addWidget(self._stages, 1, 1, alignment=top)
+            g.setColumnStretch(0, 1)
+            g.setColumnMinimumWidth(1, panel)
+            g.setRowStretch(0, 0)
+            g.setRowStretch(1, 1)
+        else:
+            self._game_area.hide()
+            self._processing_file_card.hide()
+            panel = metrics.STAGES_PANEL_WIDTH
+        if not self._game_mode and self._wide and not self._form_hidden:
             g.addWidget(self._drop, 0, 0, alignment=top)
             g.addWidget(self._stages, 0, 1, alignment=top)
             g.addWidget(self._controls, 1, 0, alignment=bottom)
@@ -117,27 +148,35 @@ class AddSessionScreen(BaseScreen):
             g.setColumnStretch(0, 1)
             g.setColumnMinimumWidth(0, metrics.ADD_FORM_MIN_WIDTH)
             g.setColumnMinimumWidth(1, panel if self._side_visible else 0)
-        elif self._wide:
+        elif not self._game_mode and self._wide:
             g.addWidget(self._stages, 0, 0, alignment=top)
             g.addWidget(self._actions, 1, 0, alignment=top)
             g.setColumnMinimumWidth(0, panel)
             g.setColumnStretch(1, 1)
-        else:
+        elif not self._game_mode:
             g.addWidget(self._drop, 0, 0, alignment=top)
             g.addWidget(self._controls, 1, 0, alignment=top)
             g.addWidget(self._stages, 2, 0, alignment=top)
             g.addWidget(self._actions, 3, 0, alignment=top)
             g.setColumnStretch(0, 1)
         g.setRowStretch(4, 1)
-        for w in (self._stages, self._actions):
-            if self._wide:
-                w.setFixedWidth(panel)
-            else:
-                w.setMinimumWidth(0)
-                w.setMaximumWidth(16777215)
+        if not self._game_mode:
+            for w in (self._stages, self._actions):
+                if self._wide:
+                    w.setFixedWidth(panel)
+                else:
+                    w.setMinimumWidth(0)
+                    w.setMaximumWidth(16777215)
         QTimer.singleShot(0, self._sync_drop_height)
+        QTimer.singleShot(0, self._sync_game_area)
 
     def _update_layout_mode(self) -> None:
+        if self._game_mode:
+            if self._game_panel_width() != self._game_side_width:
+                self._relayout()
+            else:
+                self._sync_game_area()
+            return
         need = (metrics.ADD_FORM_MIN_WIDTH + metrics.SPACING + metrics.STAGES_PANEL_WIDTH
                 + 2 * metrics.CONTENT_MARGIN)
         wide = self.width() >= need
@@ -147,10 +186,106 @@ class AddSessionScreen(BaseScreen):
 
     def _sync_drop_height(self) -> None:
         """Зона файла такої ж висоти, як картка етапів, коли вони стоять поруч."""
-        if self._wide and self._side_visible and not self._form_hidden:
+        if not self._game_mode and self._wide and self._side_visible and not self._form_hidden:
             self._drop.match_height(self._stages.sizeHint().height())
         else:
             self._drop.match_height(0)
+
+    def _build_game_widgets(self, parent: QWidget) -> None:
+        self._game_area = QStackedWidget(parent)
+        self._game_area.setMinimumSize(0, 0)
+        self._game_area.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self._game_card = GameCard(self._game_area)
+        self._game_area.addWidget(self._game_card)
+
+        too_small = QFrame()
+        too_small.setObjectName("Card")
+        too_small_layout = QVBoxLayout(too_small)
+        too_small_layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
+        message = QLabel(strings.GAME_TOO_SMALL)
+        message.setWordWrap(True)
+        message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        too_small_layout.addWidget(message)
+        self._game_area.addWidget(too_small)
+
+        completed = QFrame()
+        completed.setObjectName("Card")
+        completed_layout = QVBoxLayout(completed)
+        completed_layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
+        completed_layout.setSpacing(metrics.SPACING)
+        completed_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        completed_layout.addWidget(QLabel(strings.GAME_COMPLETED), alignment=Qt.AlignmentFlag.AlignCenter)
+        open_note = primary_button(strings.GAME_OPEN_NOTE)
+        open_note.clicked.connect(self._open_session_note)
+        completed_layout.addWidget(open_note, alignment=Qt.AlignmentFlag.AlignCenter)
+        self._game_area.addWidget(completed)
+
+        self._processing_file_card = QFrame(parent)
+        self._processing_file_card.setObjectName("Card")
+        file_layout = QVBoxLayout(self._processing_file_card)
+        file_layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
+        file_layout.setSpacing(metrics.SPACING_SMALL)
+        self._processing_file_name = QLabel(strings.GAME_FILE_LOADING)
+        self._processing_file_name.setObjectName("CardTitle")
+        self._processing_file_name.setWordWrap(True)
+        self._processing_file_meta = QLabel()
+        self._processing_file_meta.setObjectName("Muted")
+        self._processing_file_meta.setWordWrap(True)
+        file_layout.addWidget(self._processing_file_name)
+        file_layout.addWidget(self._processing_file_meta)
+
+        self._game_area.hide()
+        self._processing_file_card.hide()
+
+    def _game_panel_width(self) -> int:
+        if self.window().width() >= 1280:
+            return metrics.GAME_SIDE_WIDTH_WIDE
+        return metrics.GAME_SIDE_WIDTH_NARROW
+
+    def _sync_game_area(self) -> None:
+        if not self._game_mode or self._game_completed:
+            return
+        grid_width = self._grid.contentsRect().width()
+        if grid_width <= 0:
+            return
+        left_width = (grid_width - self._game_panel_width()
+                      - self._grid.horizontalSpacing() - 2 * metrics.CARD_PADDING)
+        self._game_area.setCurrentIndex(
+            1 if left_width < metrics.GAME_FIELD_MIN_WIDTH else 0)
+
+    def _set_game_mode(self, completed: bool | None) -> None:
+        self._game_mode = completed is not None
+        self._game_completed = completed is True
+        if self._game_mode:
+            self._game_area.setCurrentIndex(2 if self._game_completed else 0)
+        self._relayout()
+
+    def _set_processing_file(self, path: str | None) -> None:
+        self._game_file_path = path
+        if path:
+            self._processing_file_name.setText(Path(path).name)
+            self._processing_file_meta.setText(file_meta(path, strings.ADD_LANG_UK))
+        else:
+            self._processing_file_name.setText(strings.GAME_FILE_UNAVAILABLE)
+            self._processing_file_meta.clear()
+
+    def _load_processing_file(self, session_id: str) -> None:
+        self._game_file_request += 1
+        request = self._game_file_request
+        self._processing_file_name.setText(strings.GAME_FILE_LOADING)
+
+        def loaded(info: dict) -> None:
+            if request != self._game_file_request or session_id != self._session_id:
+                return
+            self._set_processing_file(info["path"])
+
+        self.call(self.facade.get_audio_info, session_id, on_success=loaded,
+                  on_error=lambda exc: self._processing_file_failed(request, exc))
+
+    def _processing_file_failed(self, request: int, exc: BaseException) -> None:
+        if request == self._game_file_request:
+            self._set_processing_file(None)
+            show_error(self, exc)
 
     def _set_side_visible(self, visible: bool) -> None:
         self._side_visible = visible
@@ -234,10 +369,17 @@ class AddSessionScreen(BaseScreen):
     def on_open(self, **params: Any) -> None:
         if self.is_processing():
             self._show_progress_mode(resumed=True)
+            if self._pipeline_active or (self._worker is not None and self._worker.isRunning()):
+                self._set_game_mode(False)
+                if self._game_file_path is None and self._session_id is not None:
+                    self._load_processing_file(self._session_id)
             self._refresh_state()
             return
+        self._set_game_mode(None)
         self._generation += 1
         self._state_request += 1
+        self._game_file_request += 1
+        self._game_file_path = None
         generation = self._generation
         self._patient_id = params["patient_id"]
         self._session_id = None
@@ -281,6 +423,7 @@ class AddSessionScreen(BaseScreen):
         self._show_form_mode()
 
     def _show_form_mode(self) -> None:
+        self._set_game_mode(None)
         self._state_request += 1
         self._drop.clear()
         self._date.setDate(QDate.currentDate())
@@ -381,12 +524,17 @@ class AddSessionScreen(BaseScreen):
             return
         self._pipeline_active = True
         self._hide_actions()
+        if self._drop.path:
+            self._set_processing_file(self._drop.path)
+        elif self._game_file_path is None:
+            self._load_processing_file(self._session_id)
         self._worker = PipelineWorker(self.facade, self._session_id, parent=self)
         self._worker.progress.connect(self._on_progress)
         self._worker.succeeded.connect(self._on_succeeded)
         self._worker.failed.connect(self._on_failed)
         self._worker.finished.connect(self._worker_finished)
         self._worker.start()
+        self._set_game_mode(False)
         self._notify_activity()
         self._refresh_state()
 
@@ -410,6 +558,7 @@ class AddSessionScreen(BaseScreen):
 
     def _on_succeeded(self) -> None:
         self._pipeline_active = False
+        self._set_game_mode(True)
         self._notify_activity()
         self._refresh_state()
         toast = getattr(self.window(), "toast", None)
@@ -418,6 +567,7 @@ class AddSessionScreen(BaseScreen):
 
     def _on_failed(self, exc: BaseException) -> None:
         self._pipeline_active = False
+        self._set_game_mode(None)
         self._notify_activity()
         show_error(self, exc)
         self._refresh_state()  # стан «помилка» покаже кнопку «Повторити обробку»
@@ -462,3 +612,7 @@ class AddSessionScreen(BaseScreen):
 
     def _open_profile(self) -> None:
         self.router.go(Route.PATIENT_PROFILE, patient_id=self._patient_id)
+
+    def _open_session_note(self) -> None:
+        if self._patient_id is not None and self._session_id is not None:
+            self.router.go(Route.SESSION, patient_id=self._patient_id, session_id=self._session_id)
