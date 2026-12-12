@@ -532,3 +532,7 @@ AUTH_KEY_FILE_TEXT = ("Ключ відновлення ClarityScribe\n\n{key}\n\
 AUTH_KEY_SAVE_FAILED = "Не вдалося зберегти файл"
 AUTH_KEY_CONFIRM = "Я зберіг(-ла) ключ відновлення"
 AUTH_KEY_CONTINUE = "Продовжити"
+
+# --- Гра «Кіт» на мапі Львова ---
+GAME_FIELD_A11Y = "Ігрове поле: закривайте клітинки, щоб кіт не втік за межу міста"
+GAME_SCALE_1KM = "1 км"
