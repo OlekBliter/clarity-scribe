@@ -133,7 +133,7 @@ class AddSessionScreen(BaseScreen):
             self._game_area.setMinimumWidth(0)
             self._processing_file_card.setFixedWidth(panel)
             self._stages.setFixedWidth(panel)
-            g.addWidget(self._game_area, 0, 0, 2, 1, alignment=top)
+            g.addWidget(self._game_area, 0, 0, 2, 1)
             g.addWidget(self._processing_file_card, 0, 1, alignment=top)
             g.addWidget(self._stages, 1, 1, alignment=top)
             g.setColumnStretch(0, 1)
@@ -163,7 +163,8 @@ class AddSessionScreen(BaseScreen):
             g.addWidget(self._stages, 2, 0, alignment=top)
             g.addWidget(self._actions, 3, 0, alignment=top)
             g.setColumnStretch(0, 1)
-        g.setRowStretch(4, 1)
+        if not self._game_mode:
+            g.setRowStretch(4, 1)
         if not self._game_mode:
             for w in (self._stages, self._actions):
                 if self._wide:
@@ -198,7 +199,7 @@ class AddSessionScreen(BaseScreen):
     def _build_game_widgets(self, parent: QWidget) -> None:
         self._game_area = QStackedWidget(parent)
         self._game_area.setMinimumSize(0, 0)
-        self._game_area.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self._game_area.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self._game_card = GameCard(self._game_area)
         self._game_area.addWidget(self._game_card)
 
