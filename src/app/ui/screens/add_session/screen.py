@@ -39,7 +39,7 @@ from src.app.ui.widgets.date_field import DateField
 from src.app.ui.widgets.select import Select
 from src.app.workers.pipeline_worker import PipelineWorker
 from src.app.ui.widgets.action_icon import ActionIcon
-from src.app.ui.widgets.game_card import GameCard
+from src.app.ui.widgets.game_card import GAME_CARD_PADDING, GameCard, StatusBadge
 
 log = logging.getLogger(__name__)
 _ISO_DATE = "yyyy-MM-dd"
@@ -204,23 +204,33 @@ class AddSessionScreen(BaseScreen):
         self._game_area.addWidget(self._game_card)
 
         too_small = QFrame()
-        too_small.setObjectName("Card")
+        too_small.setObjectName("GameCard")
         too_small_layout = QVBoxLayout(too_small)
-        too_small_layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
+        too_small_layout.setContentsMargins(20, 20, 20, 20)
         message = QLabel(strings.GAME_TOO_SMALL)
+        message.setObjectName("GameMessage")
         message.setWordWrap(True)
         message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         too_small_layout.addWidget(message)
         self._game_area.addWidget(too_small)
 
         completed = QFrame()
-        completed.setObjectName("Card")
+        completed.setObjectName("GameCard")
         completed_layout = QVBoxLayout(completed)
-        completed_layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
-        completed_layout.setSpacing(metrics.SPACING)
+        completed_layout.setContentsMargins(20, 20, 20, 20)
+        completed_layout.setSpacing(8)
         completed_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        completed_layout.addWidget(QLabel(strings.GAME_COMPLETED), alignment=Qt.AlignmentFlag.AlignCenter)
+        completed_layout.addWidget(StatusBadge(ok=True, icon_size=26), alignment=Qt.AlignmentFlag.AlignCenter)
+        completed_title = QLabel(strings.GAME_COMPLETED)
+        completed_title.setObjectName("GameDoneTitle")
+        completed_layout.addWidget(completed_title, alignment=Qt.AlignmentFlag.AlignCenter)
+        completed_text = QLabel(strings.GAME_COMPLETED_TEXT)
+        completed_text.setObjectName("GameMessage")
+        completed_text.setWordWrap(True)
+        completed_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        completed_layout.addWidget(completed_text)
         open_note = primary_button(strings.GAME_OPEN_NOTE)
+        open_note.setObjectName("GameButton")
         open_note.clicked.connect(self._open_session_note)
         completed_layout.addWidget(open_note, alignment=Qt.AlignmentFlag.AlignCenter)
         self._game_area.addWidget(completed)
@@ -254,7 +264,7 @@ class AddSessionScreen(BaseScreen):
         if grid_width <= 0:
             return
         left_width = (grid_width - self._game_panel_width()
-                      - self._grid.horizontalSpacing() - 2 * metrics.CARD_PADDING)
+                      - self._grid.horizontalSpacing() - 2 * GAME_CARD_PADDING)
         self._game_area.setCurrentIndex(
             1 if left_width < metrics.GAME_FIELD_MIN_WIDTH else 0)
 
