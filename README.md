@@ -1,4 +1,4 @@
-# ClarityScribe
+# <img src="src/app/ui/assets/square_logo.png" alt="" height="44" align="absmiddle"> ClarityScribe
 
 **A desktop documentation assistant for clinicians working in Ukrainian.** ClarityScribe turns a recorded therapy session into a structured draft of the clinical record, so the clinician spends their time reviewing and deciding rather than typing.
 
