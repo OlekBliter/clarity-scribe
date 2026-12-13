@@ -1014,3 +1014,73 @@ QPushButton#LinkButton:hover {
     color: #0F766E;
     text-decoration: underline;
 }
+
+/* ===================================================================
+   18. ЗОНА: ГРА «КІТ У ЛЬВОВІ» ПІД ЧАС ОБРОБКИ ЗАПИСУ
+   Кольори поля (клітинки, мапа, кіт) — у widgets/hex_game/widget.py,
+   бо їх малює QPainter.
+   =================================================================== */
+QFrame#GameCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E3E6EA;
+    border-radius: 12px;
+}
+
+QFrame#GameChip {
+    background-color: #EEF2EE;
+    border: none;
+    border-radius: 13px;
+}
+
+QLabel#GameChipCaption {
+    color: #4B5563;
+    font-size: 12px;
+}
+
+QLabel#GameChipValue {
+    color: #14211B;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+QPushButton#GameButton {
+    background-color: #13836F;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 9px;
+    padding: 0px 14px;
+    min-height: 34px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+QPushButton#GameButton:hover {
+    background-color: #0F6E5D;
+}
+
+QPushButton#GameButton:pressed {
+    background-color: #0B5A4C;
+}
+
+QFrame#GameResultCard {
+    background-color: #FFFFFF;
+    border: none;
+    border-radius: 14px;
+}
+
+QLabel#GameResultTitle {
+    color: #0F172A;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+QLabel#GameResultText, QLabel#GameMessage {
+    color: #4B5563;
+    font-size: 13px;
+}
+
+QLabel#GameDoneTitle {
+    color: #1B2433;
+    font-size: 18px;
+    font-weight: 700;
+}

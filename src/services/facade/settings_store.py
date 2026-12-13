@@ -15,6 +15,7 @@ DEFAULTS: dict[str, Any] = {
     "channels_swapped": False,
     "language": "uk",
     "llm_provider": "gemini",
+    "show_game": True,
 }
 
 _write_lock = Lock()
@@ -54,7 +55,8 @@ def save(data_dir: Path, values: dict[str, Any], api_key: str | None = None) -> 
 
 def _commit(data_dir: Path, values: dict[str, Any], api_key: str | None) -> None:
     target = data_dir / ".env"
-    options = {key: values[key] for key in DEFAULTS}
+    merged = {**DEFAULTS, **values}
+    options = {key: merged[key] for key in DEFAULTS}
     env_name = PROVIDER_ENV_KEYS[options["llm_provider"]]
     if api_key and any(ch in api_key for ch in ("\x00", "\r", "\n")):
         raise ValueError("Некоректний API-ключ")

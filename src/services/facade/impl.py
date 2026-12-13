@@ -499,6 +499,7 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
             "channels_swapped": saved["channels_swapped"] is True,
             "language": saved["language"],
             "llm_provider": provider,
+            "show_game": saved["show_game"] is True,
             "has_api_key": settings_store.has_api_key(data_dir, provider),
             "db_path": str(self._db.db_path),
             "audio_dir": str(data_dir / "audio"),
@@ -511,7 +512,8 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
     def save_settings(self, channels_swapped: bool,
                       language: str,
                       llm_provider: str,
-                      api_key: str | None = None) -> None:
+                      api_key: str | None = None,
+                      show_game: bool = True) -> None:
         """Validate and save the settings; see ``facade.py`` for the rules.
 
         All values are checked before anything is written, so invalid input
@@ -529,6 +531,7 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
             "channels_swapped": bool(channels_swapped),
             "language": language,
             "llm_provider": llm_provider,
+            "show_game": bool(show_game),
         }, (api_key or "").strip() or None)
 
     # ------------------------------------------------------------------ password

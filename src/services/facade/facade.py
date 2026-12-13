@@ -355,6 +355,7 @@ class ClarityScribeFacade(ABC):
             ``{"channels_swapped": bool,     # False: channel 0 = doctor, 1 = patient
                "language": "uk",
                "llm_provider": "gemini",
+               "show_game": bool,
                "has_api_key": bool,
                "db_path": str,
                "audio_dir": str,
@@ -365,6 +366,7 @@ class ClarityScribeFacade(ABC):
 
                 {"channels_swapped": False, "language": "uk",
                  "llm_provider": "gemini", "has_api_key": True,
+                 "show_game": True,
                  "db_path": "C:/Users/.../clarityscribe/clarityscribe.db",
                  "audio_dir": "C:/Users/.../clarityscribe/audio",
                  "providers": ["gemini"], "languages": ["uk"]}
@@ -374,7 +376,8 @@ class ClarityScribeFacade(ABC):
     def save_settings(self, channels_swapped: bool,
                       language: str,
                       llm_provider: str,
-                      api_key: str | None = None) -> None:
+                      api_key: str | None = None,
+                      show_game: bool = True) -> None:
         """Save the settings from the Settings screen.
 
         Nothing is saved if any value is invalid. The key is never logged.
@@ -386,6 +389,7 @@ class ClarityScribeFacade(ABC):
             llm_provider: Provider id, one of ``get_settings()["providers"]``.
             api_key: New API key. ``None`` or an empty string keeps the
                 saved key unchanged.
+            show_game: Whether to show the cat game while processing a recording.
 
         Raises:
             FacadeError: "Непідтримуваний провайдер", "Непідтримувана мова",
