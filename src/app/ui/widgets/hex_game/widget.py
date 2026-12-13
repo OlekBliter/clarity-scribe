@@ -60,7 +60,7 @@ COLOR_BLOCKED = QColor(214, 64, 54, round(0.72 * 255))
 COLOR_ROUTE = QColor(18, 58, 45, round(0.65 * 255))
 ROUTE_WIDTH = 2.2
 
-CAT_SVG = Path(__file__).resolve().parents[2] / "theme" / "images" / "cat_ragdoll.svg"
+CAT_SVG = Path(__file__).resolve().parents[2] / "assets" / "cat_ragdoll.svg"
 
 
 def _hex_polygon(center: QPointF, radius: float) -> QPolygonF:
@@ -427,7 +427,7 @@ class HexGameWidget(QWidget):
         return QRectF(self._cat_pos.x() - CAT_ANCHOR_X, self._cat_pos.y() - CAT_ANCHOR_Y, CAT_WIDTH, CAT_HEIGHT)
 
     def _paint_cat(self, painter: QPainter) -> None:
-        """Кіт з theme/images/cat_ragdoll.svg: хвіст гойдається, очі кліпають."""
+        """Кіт з assets/cat_ragdoll.svg: хвіст гойдається, очі кліпають."""
         self._cat.paint(painter, self._cat_rect(), self._clock.elapsed())
 
     # --- Анімація -----------------------------------------------------------
