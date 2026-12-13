@@ -1,4 +1,4 @@
-"""Трекінг динаміки показників за підтвердженими сесіями."""
+"""Track metric trends across approved sessions."""
 from __future__ import annotations
 
 from html import escape
@@ -80,7 +80,7 @@ def _plot(chart, metric, points):
 
 
 class _MetricCard(QFrame):
-    """Картка одного показника з графіком та нахилом за візит."""
+    """Card for one metric, with a chart and slope per visit."""
 
     def __init__(
         self, metric: str, direction: str, preview: list[dict],
@@ -203,7 +203,7 @@ class _HistoryOverlay(QFrame):
 
 
 class DynamicsScreen(BaseScreen):
-    """Завантажує профіль і динаміку для поточного пацієнта."""
+    """Load the profile and trends for the current patient."""
 
     def __init__(self, facade, router: Router, parent: QWidget | None = None) -> None:
         super().__init__(facade, router, parent)

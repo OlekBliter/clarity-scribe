@@ -1,9 +1,9 @@
-"""Профіль пацієнта.
+"""Patient profile.
 
-Фасад: get_patient_profile(patient_id) ->
+Facade: get_patient_profile(patient_id) ->
   {"patient_id", "name", "contacts_line", "has_card", "has_dynamics",
    "sessions": [{"session_id", "number", "date", "subtitle", "badge", "is_ready"}]}
-  is_ready=True відкриває SOAP, False відкриває екран обробки (ADD_SESSION із session_id).
+  is_ready=True opens SOAP; False opens the processing screen (ADD_SESSION with session_id).
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from src.app.ui.widgets.skeleton import Skeleton
 
 
 class PatientProfileScreen(BaseScreen):
-    """Екран профілю пацієнта: контакти, список сесій і дії (додати сесію, медкартка, динаміка)."""
+    """Patient profile screen: contacts, session list, and actions (add session, medical card, trends)."""
 
     def __init__(self, facade, router, parent=None) -> None:
         super().__init__(facade, router, parent)
@@ -95,7 +95,7 @@ class PatientProfileScreen(BaseScreen):
         root.addWidget(scroll, stretch=1)
 
     def on_open(self, **params: Any) -> None:
-        """Завантажує профіль пацієнта; застарілі відповіді відсікаються за номером запиту."""
+        """Load the patient profile; discard stale responses by request ID."""
         self._patient_id = params["patient_id"]
         self._has_card = None
         self._has_dynamics = None
@@ -110,7 +110,7 @@ class PatientProfileScreen(BaseScreen):
         )
 
     def _show_loading(self) -> None:
-        """Стан завантаження: skeleton замість сесій, кнопки дій вимкнені."""
+        """Loading state: show skeletons instead of sessions and disable action buttons."""
         self._crumb.set_path([strings.NAV_PATIENTS])
         self._patient_name = ""
         self._title.clear()
@@ -126,18 +126,18 @@ class PatientProfileScreen(BaseScreen):
             )
 
     def _on_load_error(self, error: Exception, request_id: int) -> None:
-        """Показує помилку Toast-ом і повертає лікаря назад (якщо відповідь не застаріла)."""
+        """Show the error in a Toast and navigate back, unless the response is stale."""
         if request_id == self._request_id:
             show_error(self, error)
             self.router.back()
 
     def _render_current(self, profile: dict, request_id: int) -> None:
-        """Малює профіль лише для актуального запиту."""
+        """Render the profile only for the current request."""
         if request_id == self._request_id:
             self._render(profile)
 
     def _render(self, profile: dict) -> None:
-        """Малює заголовок, контакти, доступність кнопок і список сесій (або порожній стан)."""
+        """Render the header, contacts, button states, and session list (or empty state)."""
         name = profile.get("name") or strings.NO_NAME
         self._patient_name = name
         self._crumb.set_path([strings.NAV_PATIENTS, name])
@@ -152,7 +152,7 @@ class PatientProfileScreen(BaseScreen):
 
         clear_layout(self._sessions)
         if not profile["sessions"]:
-            # Одна кнопка на екрані: верхня, підписана «Додати першу сесію»
+            # Only one button on screen: the top one, labeled "Add first session".
             self._add.setText(strings.PROFILE_ADD_FIRST_SESSION_BUTTON)
             empty = QLabel(strings.PROFILE_SESSIONS_EMPTY)
             empty.setObjectName("Muted")
@@ -172,7 +172,7 @@ class PatientProfileScreen(BaseScreen):
             self._sessions.addWidget(row)
 
     def _confirm_delete_patient(self) -> None:
-        """Видалення пацієнта з меню «⋯»: підтвердження, фасад, повернення до списку."""
+        """Delete a patient from the "⋯" menu: confirm, call the facade, and return to the list."""
         if self._patient_id is None:
             return
         if not confirm_destructive(
@@ -194,7 +194,7 @@ class PatientProfileScreen(BaseScreen):
         self.router.go_root(Route.PATIENTS)
 
     def _confirm_delete_session(self, session: dict) -> None:
-        """Видалення сесії з меню «⋯» рядка: підтвердження, фасад, перезавантаження профілю."""
+        """Delete a session from the row's "⋯" menu: confirm, call the facade, and reload the profile."""
         if not confirm_destructive(
             self, strings.SESSION_ROW_DELETE_TITLE,
             strings.SESSION_ROW_DELETE_TEXT.format(number=session["number"], date=session["date"]),
@@ -216,21 +216,21 @@ class PatientProfileScreen(BaseScreen):
         show_error(self, error)
 
     def _open_dynamics(self) -> None:
-        """Відкриває динаміку; страховка на випадок, якщо кнопку активовано без даних."""
+        """Open trends; guard against the button being enabled without data."""
         if self._has_dynamics is False:
             self.window().toast.show_message(strings.DYNAMICS_NEEDS_SESSIONS)
         elif self._patient_id is not None:
             self.router.go(Route.DYNAMICS, patient_id=self._patient_id)
 
     def _open_card(self) -> None:
-        """Відкриває медкартку; страховка на випадок, якщо кнопку активовано без картки."""
+        """Open the medical card; guard against the button being enabled without a card."""
         if self._has_card is False:
             self.window().toast.show_message(strings.MEDCARD_EMPTY)
         elif self._patient_id is not None:
             self.router.go(Route.MEDICAL_CARD, patient_id=self._patient_id)
 
     def _open_session(self, session: dict) -> None:
-        """Готову сесію відкриває як SOAP, необроблену веде на екран обробки."""
+        """Open a completed session as SOAP, or an unprocessed one on the processing screen."""
         if session["is_ready"]:
             self.router.go(Route.SESSION, patient_id=self._patient_id, session_id=session["session_id"])
         else:

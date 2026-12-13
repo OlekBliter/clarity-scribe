@@ -1,4 +1,4 @@
-"""Поле пошуку з debounce: сигнал спрацьовує, коли лікар зупинився друкувати."""
+"""Search field with debounce: emits a signal after the doctor stops typing."""
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Signal

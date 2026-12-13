@@ -1,4 +1,4 @@
-"""Картка мінігри з рекордом, лічильником ходів і результатом партії."""
+"""Mini-game card with the record, move counter, and game result."""
 from __future__ import annotations
 
 from PySide6.QtCore import QByteArray, QPoint, QPointF, QRectF, QSettings, QSize, Qt, QTimer
@@ -25,12 +25,12 @@ _RECORD_KEY = "game/cat/record_moves"
 GAME_CARD_PADDING = 12
 GAME_CARD_SPACING = 10
 RESULT_CARD_WIDTH = 280
-WON_DELAY_MS = 120  # пауза перед карткою перемоги, щоб гравець побачив закриту клітинку
+WON_DELAY_MS = 120  # Pause before the win card so the player sees the final tile.
 
 _COLOR_OK = QColor("#2ea868")
 _COLOR_FAIL = QColor("#d6403a")
-_OVERLAY_TINT = QColor(255, 255, 255, round(0.25 * 255))  # лише трохи висвітлити розмите поле
-BLUR_FACTOR = 3  # у скільки разів зменшити знімок перед збільшенням: більше — сильніше розмиття
+_OVERLAY_TINT = QColor(255, 255, 255, round(0.25 * 255))  # Slightly brighten the blurred board.
+BLUR_FACTOR = 3  # Downscale factor before enlargement; larger values produce more blur.
 
 _REFRESH_SVG = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7'
                 b'M20 4v7h-7" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" '
@@ -38,7 +38,7 @@ _REFRESH_SVG = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><p
 
 
 def _svg_icon(svg: bytes, size: int) -> QIcon:
-    """Іконка з SVG, намальована з запасом під HiDPI."""
+    """SVG icon drawn with extra padding for HiDPI."""
     renderer = QSvgRenderer(QByteArray(svg))
     pixmap = QPixmap(size * 3, size * 3)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -50,7 +50,7 @@ def _svg_icon(svg: bytes, size: int) -> QIcon:
 
 
 def _plural_uk(count: int, forms: tuple[str, str, str]) -> str:
-    """Українська форма слова для числа: forms = (1 хід, 2–4 ходи, 5+ ходів)."""
+    """Ukrainian word form for a number: forms = (1 хід, 2–4 ходи, 5+ ходів)."""
     if count % 10 == 1 and count % 100 != 11:
         return forms[0]
     if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14:
@@ -59,7 +59,7 @@ def _plural_uk(count: int, forms: tuple[str, str, str]) -> str:
 
 
 class StatusBadge(QWidget):
-    """Кругла позначка: зелена з галочкою або червона з хрестиком."""
+    """Round marker: green with a checkmark or red with a cross."""
 
     def __init__(self, ok: bool = True, size: int = 44, icon_size: int = 22, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -77,7 +77,7 @@ class StatusBadge(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_COLOR_OK if self._ok else _COLOR_FAIL)
         painter.drawEllipse(QRectF(self.rect()))
-        # Іконка в просторі 24×24, вписана в icon_size по центру.
+        # Center the icon in the 24×24 coordinate space and fit it to icon_size.
         scale = self._icon_size / 24
         painter.translate((self.width() - self._icon_size) / 2, (self.height() - self._icon_size) / 2)
         painter.scale(scale, scale)
@@ -98,12 +98,12 @@ class StatusBadge(QWidget):
 
 
 class _StatChip(QFrame):
-    """Пігулка «Підпис значення», напр. «Ходи 3»."""
+    """Value label pill, e.g. "Moves 3"."""
 
     def __init__(self, caption: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("GameChip")
-        self.setFixedHeight(26)  # border-radius у QSS (13px) діє, лише якщо не більший за половину висоти
+        self.setFixedHeight(26)  # The QSS border-radius (13px) works only up to half the height.
         layout = QHBoxLayout(self)
         layout.setContentsMargins(11, 0, 11, 0)
         layout.setSpacing(6)
@@ -113,7 +113,7 @@ class _StatChip(QFrame):
 
 
 class _ResultOverlay(QWidget):
-    """Напівпрозора розмита завіса над полем і картка результату по центру."""
+    """Semi-transparent blurred overlay over the board, with a centered result card."""
 
     def __init__(self, game: HexGameWidget, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -178,9 +178,9 @@ class _ResultOverlay(QWidget):
         painter.fillRect(rect, _OVERLAY_TINT)
 
     def _blurred_field(self, rect: QRectF) -> QPixmap:
-        """Знімок поля на білому тлі, легко розмитий зменшенням і плавним збільшенням.
+        """Capture the board on a white background and lightly blur it by shrinking and enlarging.
 
-        Поле прозоре, тож без білого тла порожні пікселі знімка стали б темними.
+        The board is transparent, so empty pixels in the capture would be dark without a white background.
         """
         area = rect.toAlignedRect()
         ratio = self._game.devicePixelRatioF()
@@ -188,7 +188,7 @@ class _ResultOverlay(QWidget):
                       QImage.Format.Format_ARGB32_Premultiplied)
         shot.setDevicePixelRatio(ratio)
         shot.fill(QColor("#ffffff"))
-        # render() без DrawWindowBackground: grab() підклав би під прозоре поле темне тло.
+        # render() omits DrawWindowBackground; grab() would add a dark background under the transparent board.
         self._game.render(shot, QPoint(0, 0), QRegion(area), QWidget.RenderFlag.DrawChildren)
         size = shot.size()
         small = shot.scaled(max(1, size.width() // BLUR_FACTOR), max(1, size.height() // BLUR_FACTOR),
@@ -201,14 +201,14 @@ class _ResultOverlay(QWidget):
 
 
 class GameCard(QFrame):
-    """Поле гри з ходами, персональним рекордом і карткою результату."""
+    """Game board with move count, personal record, and result card."""
 
     def __init__(self, parent=None, settings: QSettings | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("GameCard")
         self._settings = settings if settings is not None else QSettings("ClarityScribe", strings.APP_NAME)
         self._record = self._settings.value(_RECORD_KEY, 0, type=int)
-        self._game_id = 0  # щоб відкладена картка перемоги не з'явилась у новій партії
+        self._game_id = 0  # Prevent a deferred win card from appearing in a new game.
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*(GAME_CARD_PADDING,) * 4)
@@ -248,7 +248,7 @@ class GameCard(QFrame):
         self._set_record_label()
 
     def new_game(self) -> None:
-        """Почати нову партію та прибрати картку попереднього результату."""
+        """Start a new game and remove the previous result card."""
         self._game_id += 1
         self._field_stack.setCurrentWidget(self.game)
         self._result_overlay.hide()

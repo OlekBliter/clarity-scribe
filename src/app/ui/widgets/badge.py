@@ -1,4 +1,4 @@
-"""Бейдж стану. Варіанти відповідають QSS: QLabel#Badge[variant="..."]."""
+"""Status badge. Variants correspond to QSS: QLabel#Badge[variant="..."]."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
@@ -9,7 +9,7 @@ from src.app.ui.qt_helpers import set_variant
 
 VARIANTS = {"success", "warning", "info", "danger", "neutral"}
 
-# Значення badge з фасаду -> (текст, variant). Єдине місце мапінгу.
+# Facade badge value -> (text, variant). The single mapping location.
 _BADGE_KINDS = {
     "review": (strings.BADGE_REVIEW, "warning"),
     "approved": (strings.BADGE_APPROVED, "success"),
@@ -19,7 +19,7 @@ _BADGE_KINDS = {
 
 
 def badge_for(kind: str | None) -> tuple[str, str]:
-    """('Чекає на перегляд', 'warning') для 'review'; ('', 'neutral') якщо бейджа немає."""
+    """Returns ('Чекає на перегляд', 'warning') for 'review', or ('', 'neutral') if there is no badge."""
     return _BADGE_KINDS.get(kind or "", ("", "neutral"))
 
 

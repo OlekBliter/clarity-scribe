@@ -1,13 +1,13 @@
-"""Qt-віджет поля гри: малює мапу, клітинки й кота, повідомляє про події сигналами.
+"""Qt game board widget: draws the map, cells, and cat, and emits signals for events.
 
-Віджет нічого не знає про екран, обробку запису й фасад.
-API (узгоджено з Розробником 2):
-    HexGameWidget(parent=None)  — одразу показує нову партію
-    new_game() -> None          — почати партію заново
-    field_rect() -> QRectF      — де на віджеті лежить поле 720:520 (для накладок поверх нього)
-    moves_changed(int)          — після кожного ходу гравця і після new_game()
+The widget knows nothing about the screen, recording processing, or facade.
+API (agreed with Developer 2):
+    HexGameWidget(parent=None)  — immediately starts a new game
+    new_game() -> None          — start a new game
+    field_rect() -> QRectF      — location of the 720:520 board in the widget (for overlays)
+    moves_changed(int)          — after each player move and after new_game()
     finished(bool won, int moves)
-        перемога — одразу після ходу; втеча — коли кіт добіг за межу міста
+        win — immediately after the move; escape — once the cat runs beyond the city boundary
 """
 from __future__ import annotations
 
@@ -32,25 +32,25 @@ from src.app.ui.widgets.hex_game.board import DIRECTIONS, MAP_PATH, START, Board
 
 FIELD_WIDTH = 720
 FIELD_HEIGHT = 520
-HEX_STEP = 13.0  # крок сітки: радіус шестикутника від центру до вершини
-HEX_RADIUS = 11.85  # радіус малювання: однаковий зазор між клітинками
-BOARD_RADIUS = 10.0  # заокруглення кутів поля, у пікселях віджета
+HEX_STEP = 13.0  # Grid step: distance from a hexagon's center to a vertex.
+HEX_RADIUS = 11.85  # Drawing radius: keeps the gap between cells consistent.
+BOARD_RADIUS = 10.0  # Board corner radius, in widget pixels.
 
-# Кіт: 42×50 у пікселях поля; центр клітинки припадає на 42 px від верху малюнка.
+# Cat: 42×50 in board pixels; the cell center is 42 px from the top of the image.
 CAT_WIDTH = 42.0
 CAT_HEIGHT = 50.0
 CAT_ANCHOR_X = 21.0
 CAT_ANCHOR_Y = 42.0
 CAT_MOVE_MS = 340
-CAT_EXIT_STEPS = 1.7  # на скільки кроків сітки кіт вибігає за крайню клітинку
-FRAME_MS = 33  # частота кадрів анімації хвоста й очей
+CAT_EXIT_STEPS = 1.7  # Number of grid steps the cat runs past the edge cell.
+FRAME_MS = 33  # Frame interval for tail and eye animation.
 TAIL_PERIOD_MS = 2600
 TAIL_ANGLE = -9.0
-TAIL_PIVOT = QPointF(32, 50)  # у координатах SVG кота (48×58)
+TAIL_PIVOT = QPointF(32, 50)  # In the cat SVG's coordinate space (48×58).
 BLINK_PERIOD_MS = 4500
 EYES_PIVOT = QPointF(24, 19.6)
 
-# Палітра поля (як у прототипі CatLviv_demo).
+# Board palette (as in the CatLviv_demo prototype).
 COLOR_DISTRICT = QColor("#cdd6c8")
 COLOR_LABEL = QColor("#7f8b7d")
 COLOR_FREE = QColor(46, 168, 104, round(0.32 * 255))
@@ -64,7 +64,7 @@ CAT_SVG = Path(__file__).resolve().parents[2] / "assets" / "cat_ragdoll.svg"
 
 
 def _hex_polygon(center: QPointF, radius: float) -> QPolygonF:
-    """Шестикутник гострим кутом угору (orientation: pointy у lviv_map.json)."""
+    """Hexagon with a vertex pointing up (orientation: pointy in lviv_map.json)."""
     return QPolygonF([
         QPointF(center.x() + radius * math.cos(math.radians(60 * i - 30)),
                 center.y() + radius * math.sin(math.radians(60 * i - 30)))
@@ -73,12 +73,12 @@ def _hex_polygon(center: QPointF, radius: float) -> QPolygonF:
 
 
 def _hex_offset(dq: int, dr: int) -> QPointF:
-    """Зсув у пікселях поля на (dq, dr) кроків осьової сітки."""
+    """Pixel offset for (dq, dr) steps on the axial grid."""
     return QPointF(HEX_STEP * math.sqrt(3) * (dq + dr / 2), HEX_STEP * 1.5 * dr)
 
 
 def _blink_scale(phase: float) -> float:
-    """Масштаб очей по вертикалі: відкриті до 94 % періоду, кліпають до 96 %, відкриваються до 100 %."""
+    """Vertical eye scale: open through 94% of the period, blink through 96%, reopen by 100%."""
     if phase < 0.94:
         return 1.0
     if phase < 0.96:
@@ -87,10 +87,10 @@ def _blink_scale(phase: float) -> float:
 
 
 class _CatSprite:
-    """Кіт-регдол із cat_ragdoll.svg, розібраний на шари, щоб рухати хвіст і кліпати очима.
+    """Ragdoll cat from cat_ragdoll.svg, split into layers to move the tail and blink.
 
-    Файл не змінюється: шари збираються в пам'яті з його елементів. Якщо структура файла
-    інша, ніж очікується, кіт малюється цілим і без анімації.
+    The file is not modified: layers are assembled in memory from its elements. If the file
+    structure differs from what is expected, the cat is drawn whole and without animation.
     """
 
     def __init__(self, path: Path) -> None:
@@ -133,7 +133,7 @@ class _CatSprite:
         return bool(self.layers)
 
     def paint(self, painter: QPainter, target: QRectF, elapsed_ms: int) -> None:
-        """Намалювати кота в target (координати painter), з фазою анімації elapsed_ms."""
+        """Draw the cat in target (painter coordinates), at the animation phase elapsed_ms."""
         if not self.layers:
             if self.whole.isValid():
                 self.whole.render(painter, target)
@@ -159,7 +159,7 @@ class _CatSprite:
 
 
 class HexGameWidget(QWidget):
-    """Поле 720:520, вписане в будь-який розмір, який дав батьківський layout."""
+    """720:520 board, fitted to any size provided by the parent layout."""
 
     moves_changed = Signal(int)
     finished = Signal(bool, int)  # won, moves
@@ -173,15 +173,15 @@ class HexGameWidget(QWidget):
         self._polygons: dict[Key, QPolygonF] = {
             key: _hex_polygon(center, HEX_RADIUS) for key, center in self._centers.items()
         }
-        self._background: QPixmap | None = None  # кеш фону, скидається при зміні розміру
+        self._background: QPixmap | None = None  # Background cache, cleared when the size changes.
         self._hover: Key | None = None
-        self._cat_pos = QPointF(self._centers[START])  # позиція кота, у координатах поля
+        self._cat_pos = QPointF(self._centers[START])  # Cat position in board coordinates.
         self._cat = _CatSprite(CAT_SVG)
-        self._escape_pending = False  # finished(False, …) надсилається після анімації втечі
+        self._escape_pending = False  # Emit finished(False, ...) after the escape animation.
 
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(CAT_MOVE_MS)
-        easing = QEasingCurve(QEasingCurve.Type.BezierSpline)  # cubic-bezier(.3, 1.4, .5, 1): легкий «відскок»
+        easing = QEasingCurve(QEasingCurve.Type.BezierSpline)  # cubic-bezier(.3, 1.4, .5, 1): slight bounce.
         easing.addCubicBezierSegment(QPointF(0.3, 1.4), QPointF(0.5, 1.0), QPointF(1.0, 1.0))
         self._animation.setEasingCurve(easing)
         self._animation.valueChanged.connect(self._on_cat_moved)
@@ -198,10 +198,10 @@ class HexGameWidget(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._board.new_game()
 
-    # --- Публічне API -------------------------------------------------------
+    # --- Public API ---------------------------------------------------------
 
     def new_game(self) -> None:
-        """Почати нову партію й перемалювати поле."""
+        """Start a new game and redraw the board."""
         self._animation.stop()
         self._escape_pending = False
         self._board.new_game()
@@ -211,12 +211,12 @@ class HexGameWidget(QWidget):
         self.moves_changed.emit(self._board.moves)
 
     def field_rect(self) -> QRectF:
-        """Прямокутник 720:520, вписаний у віджет по центру."""
+        """720:520 rectangle fitted to the center of the widget."""
         scale = min(self.width() / FIELD_WIDTH, self.height() / FIELD_HEIGHT)
         width, height = FIELD_WIDTH * scale, FIELD_HEIGHT * scale
         return QRectF((self.width() - width) / 2, (self.height() - height) / 2, width, height)
 
-    # --- Розміри ------------------------------------------------------------
+    # --- Sizing -------------------------------------------------------------
 
     def sizeHint(self) -> QSize:
         return QSize(FIELD_WIDTH, FIELD_HEIGHT)
@@ -224,10 +224,10 @@ class HexGameWidget(QWidget):
     def minimumSizeHint(self) -> QSize:
         return QSize(300, 217)
 
-    # --- Qt-події -----------------------------------------------------------
+    # --- Qt events ----------------------------------------------------------
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        """Фон з кешу, клітинки, пунктир шляху кота, кіт."""
+        """Draw the cached background, cells, dotted cat path, and cat."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -244,19 +244,19 @@ class HexGameWidget(QWidget):
         self._paint_cat(painter)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        """Скинути кеш фону: його треба перемалювати під новий розмір."""
+        """Clear the background cache so it can be redrawn at the new size."""
         self._background = None
         super().resizeEvent(event)
 
     def changeEvent(self, event: QEvent) -> None:
-        """Підписи на фоні залежать від шрифту теми."""
+        """Background labels depend on the theme font."""
         if event.type() == QEvent.Type.FontChange:
             self._background = None
             self.update()
         super().changeEvent(event)
 
     def showEvent(self, event: QShowEvent) -> None:
-        """Хвіст і очі анімуються, лише поки поле видно."""
+        """Animate the tail and eyes only while the board is visible."""
         if self._cat.animated:
             self._frames.start()
         super().showEvent(event)
@@ -266,12 +266,12 @@ class HexGameWidget(QWidget):
         super().hideEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        """Оновити клітинку під курсором і форму курсора."""
+        """Update the cell under the cursor and the cursor shape."""
         key = self._cell_at(event.position())
         self._set_hover(key if key is not None and self._playable(key) else None)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        """Хід гравця: board.play(), moves_changed і за потреби finished."""
+        """Player's turn: board.play(), moves_changed, and finished if needed."""
         if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
         key = self._cell_at(event.position())
@@ -293,14 +293,14 @@ class HexGameWidget(QWidget):
             self._animate_cat(self._cat_pos, self._centers[self._board.cat])
 
     def leaveEvent(self, event: QEvent) -> None:
-        """Прибрати підсвітку наведення."""
+        """Clear the hover highlight."""
         self._set_hover(None)
         super().leaveEvent(event)
 
-    # --- Координати ---------------------------------------------------------
+    # --- Coordinates --------------------------------------------------------
 
     def _to_field(self, pos: QPointF) -> QPointF:
-        """Перевести точку віджета в координати поля 720×520."""
+        """Convert a widget point to 720×520 board coordinates."""
         rect = self.field_rect()
         if rect.isEmpty():
             return QPointF(-1, -1)
@@ -308,7 +308,7 @@ class HexGameWidget(QWidget):
                        (pos.y() - rect.y()) * FIELD_HEIGHT / rect.height())
 
     def _cell_at(self, pos: QPointF) -> Key | None:
-        """Найближча клітинка в межах її радіуса, або None."""
+        """Nearest cell within its radius, or None."""
         point = self._to_field(pos)
         best, best_distance = None, HEX_STEP
         for key, center in self._centers.items():
@@ -318,9 +318,9 @@ class HexGameWidget(QWidget):
         return best
 
     def _exit_point(self, edge: Key, came_from: Key) -> QPointF:
-        """Точка за межею міста, куди кіт вибігає з крайньої клітинки edge.
+        """Point beyond the city boundary where the cat runs from the edge cell.
 
-        Серед напрямків, де сусідньої клітинки немає, обирається найближчий до напрямку руху.
+        Of the directions with no neighboring cell, choose the one closest to the movement direction.
         """
         center = self._centers[edge]
         heading = center - self._centers[came_from]
@@ -341,7 +341,7 @@ class HexGameWidget(QWidget):
             self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.update()
 
-    # --- Малювання ----------------------------------------------------------
+    # --- Drawing ------------------------------------------------------------
 
     def _background_pixmap(self) -> QPixmap:
         ratio = self.devicePixelRatioF()
@@ -350,7 +350,7 @@ class HexGameWidget(QWidget):
         return self._background
 
     def _render_background(self, ratio: float = 1.0) -> QPixmap:
-        """Межі районів, назви й «© OpenStreetMap contributors» на прозорому фоні."""
+        """Draw district boundaries, names, and "© OpenStreetMap contributors" on a transparent background."""
         pixmap = QPixmap(max(1, math.ceil(self.width() * ratio)), max(1, math.ceil(self.height() * ratio)))
         pixmap.setDevicePixelRatio(ratio)
         pixmap.fill(Qt.GlobalColor.transparent)
@@ -365,14 +365,14 @@ class HexGameWidget(QWidget):
         painter.translate(rect.topLeft())
         painter.scale(rect.width() / FIELD_WIDTH, rect.height() / FIELD_HEIGHT)
 
-        # Межі районів.
+        # District boundaries.
         painter.setPen(QPen(COLOR_DISTRICT, 1.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap,
                             Qt.PenJoinStyle.RoundJoin))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for line in self._map["district_lines"]:
             painter.drawPolyline(QPolygonF([QPointF(x, y) for x, y in line]))
 
-        # Назви районів великими літерами з розрядкою.
+        # District names in uppercase with letter spacing.
         font = QFont(self.font())
         font.setPixelSize(10)
         font.setWeight(QFont.Weight.DemiBold)
@@ -383,7 +383,7 @@ class HexGameWidget(QWidget):
             label = QRectF(district["x"] - 80, district["y"] - 8, 160, 16)
             painter.drawText(label, Qt.AlignmentFlag.AlignCenter, district["name"].upper())
 
-        # Підпис OSM.
+        # OSM attribution.
         font = QFont(self.font())
         font.setPixelSize(10)
         painter.setFont(font)
@@ -394,7 +394,7 @@ class HexGameWidget(QWidget):
         return pixmap
 
     def _paint_cells(self, painter: QPainter) -> None:
-        """Вільні, наведена, з котом і закриті клітинки як QPolygonF."""
+        """Draw free, hovered, cat-occupied, and blocked cells as QPolygonF."""
         painter.setPen(Qt.PenStyle.NoPen)
         for key, polygon in self._polygons.items():
             if key in self._board.blocked:
@@ -408,7 +408,7 @@ class HexGameWidget(QWidget):
             painter.drawPolygon(polygon)
 
     def _paint_route(self, painter: QPainter) -> None:
-        """Точковий пунктир шляху кота з board.route() аж за межу міста."""
+        """Draw the dotted cat path from board.route(), extending beyond the city boundary."""
         route = self._board.route()
         if len(route) < 2:
             return
@@ -417,23 +417,23 @@ class HexGameWidget(QWidget):
                   + [self._exit_point(route[-1], before_edge)])
         pen = QPen(COLOR_ROUTE, ROUTE_WIDTH, Qt.PenStyle.CustomDashLine, Qt.PenCapStyle.RoundCap,
                    Qt.PenJoinStyle.RoundJoin)
-        pen.setDashPattern([1 / ROUTE_WIDTH, 6 / ROUTE_WIDTH])  # як stroke-dasharray: 1 6
+        pen.setDashPattern([1 / ROUTE_WIDTH, 6 / ROUTE_WIDTH])  # Like stroke-dasharray: 1 6.
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPolyline(QPolygonF(points))
 
     def _cat_rect(self) -> QRectF:
-        """Де малюється кіт, у координатах поля."""
+        """Cat drawing position in board coordinates."""
         return QRectF(self._cat_pos.x() - CAT_ANCHOR_X, self._cat_pos.y() - CAT_ANCHOR_Y, CAT_WIDTH, CAT_HEIGHT)
 
     def _paint_cat(self, painter: QPainter) -> None:
-        """Кіт з assets/cat_ragdoll.svg: хвіст гойдається, очі кліпають."""
+        """Cat from assets/cat_ragdoll.svg: tail sways and eyes blink."""
         self._cat.paint(painter, self._cat_rect(), self._clock.elapsed())
 
-    # --- Анімація -----------------------------------------------------------
+    # --- Animation ----------------------------------------------------------
 
     def _animate_cat(self, start: QPointF, end: QPointF) -> None:
-        """Перехід кота між клітинками або за межу міста (CAT_MOVE_MS, з легким відскоком)."""
+        """Move the cat between cells or beyond the city boundary (CAT_MOVE_MS, with a slight bounce)."""
         self._animation.stop()
         self._animation.setStartValue(QPointF(start))
         self._animation.setEndValue(QPointF(end))
@@ -449,9 +449,9 @@ class HexGameWidget(QWidget):
             self.finished.emit(False, self._board.moves)
 
     def _update_cat(self) -> None:
-        """Кадр анімації хвоста й очей: перемалювати лише ділянку навколо кота."""
+        """Tail and eye animation frame: redraw only the area around the cat."""
         if self._animation.state() == QVariantAnimation.State.Running:
-            return  # під час переходу поле й так перемальовується
+            return  # The board is already being redrawn during movement.
         rect = self.field_rect()
         scale = rect.width() / FIELD_WIDTH
         cat = self._cat_rect().adjusted(-4, -4, 4, 4)

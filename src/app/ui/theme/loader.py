@@ -1,4 +1,4 @@
-"""Завантаження QSS. Єдине місце, де застосовується тема."""
+"""QSS loading. The only place where the theme is applied."""
 from __future__ import annotations
 
 import logging
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-QSS_PATH = Path(__file__).parent / "theme.qss"  # відносно файла, а не робочої папки
+QSS_PATH = Path(__file__).parent / "theme.qss"  # relative to this file, not the working directory
 log = logging.getLogger(__name__)
 
 

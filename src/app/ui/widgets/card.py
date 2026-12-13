@@ -1,6 +1,6 @@
-"""Картки: звичайна та клікабельний рядок списку (пацієнт / сесія).
+"""Cards: a regular card and a clickable list row (patient / session).
 
-actions=[(текст, callback)] додає праворуч кнопку «⋯» з меню дій."""
+actions=[(text, callback)] adds a "⋯" button with an action menu on the right."""
 from __future__ import annotations
 
 from typing import Callable
@@ -47,7 +47,7 @@ class ListItemCard(QFrame):
         row.addWidget(self.badge, alignment=Qt.AlignmentFlag.AlignVCenter)
         self.badge.setVisible(bool(badge_text))
 
-        # «⋯» праворуч від статусу: дії над рядком (поки що лише «Видалити»)
+        # "⋯" to the right of the status: row actions (currently only "Delete").
         if actions:
             row.addWidget(RowMenuButton(actions, self), alignment=Qt.AlignmentFlag.AlignVCenter)
 

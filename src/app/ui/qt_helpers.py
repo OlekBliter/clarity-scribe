@@ -1,10 +1,10 @@
-"""Дрібні допоміжні функції для Qt."""
+"""Small helper functions for Qt."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QLayout, QWidget
 
 def repolish(widget: QWidget) -> None:
-    """Після зміни dynamic property Qt сам не перемальовує стиль."""
+    """Qt does not repaint the style automatically after a dynamic property changes."""
     widget.style().unpolish(widget)
     widget.style().polish(widget)
     widget.update()

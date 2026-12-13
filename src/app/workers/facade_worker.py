@@ -1,9 +1,9 @@
-"""Виклик методів фасаду поза головним потоком.
+"""Call facade methods outside the main thread.
 
-Використання (зазвичай через BaseScreen.call):
+Usage (usually through BaseScreen.call):
     run_async(facade.list_patients, "мел", owner=self, on_success=self._render)
 
-Колбеки on_success / on_error завжди виконуються в головному потоці.
+on_success / on_error callbacks always run in the main thread.
 """
 from __future__ import annotations
 
@@ -23,14 +23,14 @@ class _Signals(QObject):
 class FacadeWorker(QRunnable):
     def __init__(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         super().__init__()
-        self.setAutoDelete(False)  # тримає relay, щоб сигнали не загубилися
+        self.setAutoDelete(False)  # Keep the relay alive so signals are not lost.
         self._fn, self._args, self._kwargs = fn, args, kwargs
         self.signals = _Signals()
 
     def run(self) -> None:
         try:
             result = self._fn(*self._args, **self._kwargs)
-        except Exception as exc:  # межа потоку: помилка не має зникнути мовчки
+        except Exception as exc:  # Thread boundary: errors must not disappear silently.
             log.warning("Facade worker failed: %s", type(exc).__name__)
             self.signals.failed.emit(exc)
         else:
@@ -38,7 +38,7 @@ class FacadeWorker(QRunnable):
 
 
 class _Relay(QObject):
-    """Живе в головному потоці й перекидає результат у колбеки."""
+    """Lives in the main thread and forwards results to callbacks."""
 
     def __init__(self, worker: FacadeWorker, on_success, on_error, parent: QObject) -> None:
         super().__init__(parent)

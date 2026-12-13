@@ -68,7 +68,7 @@ class CardPanel(QFrame):
         close.clicked.connect(self.finish)
         if editable:
             cancel = secondary_button(S.MEDCARD_PANEL_CANCEL)
-            cancel.clicked.connect(self.discard)  # вийти без застосування (напр. при помилках)
+            cancel.clicked.connect(self.discard)  # Exit without applying changes (e.g. after errors).
             header.addWidget(cancel)
         header.addWidget(close)
         layout.addLayout(header)
@@ -179,13 +179,13 @@ class CardPanel(QFrame):
         self.hide()
         self.deleteLater()
 
-    # ---- валідація правок ----
+    # ---- edit validation ----
     def _text(self, key: str) -> str:
         editor = self.editors.get(key)
         return editor.toPlainText().strip() if isinstance(editor, QPlainTextEdit) else ""
 
     def _emergency_active(self) -> bool:
-        """Екстрений контакт «в роботі»: заповнено хоч щось (текст або згода «Так»)."""
+        """The emergency contact section is active if anything is entered or consent is "Yes"."""
         consent = self.editors.get("contacts.emergency_consent")
         return (any(self._text(key) for key in _EMERGENCY_TEXT)
                 or (isinstance(consent, QComboBox) and consent.currentData() is True))
@@ -200,7 +200,7 @@ class CardPanel(QFrame):
         return False
 
     def _error_fn(self, key: str, editor, original):
-        """Помилка поля. Незмінене значення не перевіряємо: старі дані не блокують вихід."""
+        """Return the field error. Skip unchanged values so old data does not block leaving."""
         def error() -> str | None:
             if isinstance(editor, DateField):
                 if validation.birth_date_iso(original) and not editor.has_value():
@@ -246,7 +246,7 @@ class CardPanel(QFrame):
 
     def finish(self) -> None:
         invalid = self._first_invalid()
-        if invalid is not None:  # панель не закривається, поки правки некоректні
+        if invalid is not None:  # Keep the panel open while edits are invalid.
             for form in self._forms.values():
                 form.touch()
             invalid.widget.setFocus()

@@ -1,4 +1,4 @@
-"""Хлібні крихти: Breadcrumb().set_path(["Пацієнти", "Мельник Олена"])."""
+"""Breadcrumb navigation: Breadcrumb().set_path(["Patients", "Olena Melnyk"])."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QLabel

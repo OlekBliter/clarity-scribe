@@ -1,19 +1,19 @@
-"""Екран «Додати запис сесії» (макет 5).
+"""Add Session screen (layout 5).
 
-Фасад:
-    next_session_number(patient_id)             номер для поля «Номер сесії»
-    add_session(patient_id, wav, "uk", "РРРР-ММ-ДД") -> session_id
-    process_session(session_id, on_progress)    у PipelineWorker (довго, синхронно)
-    get_processing_state(session_id)            стани етапів для StageList
-    get_patient_profile(patient_id)             лише ім'я для хлібних крихт
+Facade:
+    next_session_number(patient_id)             number for the "Session Number" field
+    add_session(patient_id, wav, "uk", "YYYY-MM-DD") -> session_id
+    process_session(session_id, on_progress)    in PipelineWorker (long-running, synchronous)
+    get_processing_state(session_id)            stage states for StageList
+    get_patient_profile(patient_id)             name only, for breadcrumbs
 
-Маршрут: ADD_SESSION(patient_id [, session_id]).
-  без session_id: форма додавання запису;
-  із session_id: екран обробки вже доданої сесії.
+Route: ADD_SESSION(patient_id [, session_id]).
+  without session_id: form for adding a recording;
+  with session_id: processing screen for an existing session.
 
-Екран обробки керується станом, а не прапорцями:
-  працює        (власний прапорець воркера) етапи, кнопок немає;
-  помилка або переривання: продовження зі збереженим WAV або підтверджена заміна.
+The processing screen is driven by state, not flags:
+  running       (worker's own flag): stages, no buttons;
+  failed or interrupted: resume with the saved WAV or replace it after confirmation.
 """
 from __future__ import annotations
 
@@ -51,12 +51,12 @@ class AddSessionScreen(BaseScreen):
         self._patient_id: str | None = None
         self._session_id: str | None = None
         self._worker: PipelineWorker | None = None
-        self._pipeline_active = False  # від старту воркера до його сигналу (головний потік)
+        self._pipeline_active = False  # From worker start until its signal (main thread).
         self._registering = False
         self._replacing = False
         self._patient_name = ""
         self._generation = 0
-        self._state_request = 0        # щоб ігнорувати застарілі відповіді стану
+        self._state_request = 0        # Ignore stale state responses.
         self._game_file_request = 0
         self._game_file_path: str | None = None
         self._game_mode = False
@@ -83,17 +83,17 @@ class AddSessionScreen(BaseScreen):
         root.addLayout(top)
         root.addWidget(title)
 
-        # «Сесія №N» над обома колонками, щоб зона файла й етапи стояли на одному рівні
+        # Put "Session #N" above both columns so the file area and stages align.
         self._number = QLabel()
         self._number.setObjectName("SectionTitle")
         root.addWidget(self._number)
 
-        # Адаптивно (сітка з 4 клітинок): у широкому вікні
-        #   [ зона файла ][ етапи ]   і нижче   [ мова · дата ][ кнопки ]  (кнопки на лінії полів),
-        # у вужчому все в одну колонку. Прокрутка лише вертикальна.
+        # Responsive 4-cell grid: in a wide window,
+        #   [ file area ][ stages ]   then   [ language · date ][ buttons ]  (buttons aligned with fields),
+        # while a narrow window uses one column. Vertical scrolling only.
         content = QWidget()
         self._wide = True
-        self._form_hidden = False   # відкрито готову/перервану сесію: лише етапи
+        self._form_hidden = False   # An existing or interrupted session is open: stages only.
         self._side_visible = False
         self._grid = QGridLayout(content)
         self._grid.setContentsMargins(0, 0, 0, 0)
@@ -109,7 +109,7 @@ class AddSessionScreen(BaseScreen):
         scroll.setWidget(content)
         root.addWidget(scroll, stretch=1)
 
-    # ------------------------------------------------------------ адаптивність
+    # ------------------------------------------------------------ responsive layout
     def _relayout(self) -> None:
         g = self._grid
         top, bottom = Qt.AlignmentFlag.AlignTop, Qt.AlignmentFlag.AlignBottom
@@ -190,7 +190,7 @@ class AddSessionScreen(BaseScreen):
             self._relayout()
 
     def _sync_drop_height(self) -> None:
-        """Зона файла такої ж висоти, як картка етапів, коли вони стоять поруч."""
+        """Match the file area's height to the stages card when they are side by side."""
         if not self._game_mode and self._wide and self._side_visible and not self._form_hidden:
             self._drop.match_height(self._stages.sizeHint().height())
         else:
@@ -350,7 +350,7 @@ class AddSessionScreen(BaseScreen):
         self._update_layout_mode()
 
     def _build_side(self) -> None:
-        """Етапи обробки та блок дій (підказка + кнопки, вертикально на всю ширину)."""
+        """Processing stages and the action area (hint + buttons, stacked at full width)."""
         self._stages = StageList()
         self._actions = QWidget()
         col = QVBoxLayout(self._actions)
@@ -361,21 +361,21 @@ class AddSessionScreen(BaseScreen):
         self._hint.setWordWrap(True)
         col.addWidget(self._hint)
         self._leave = secondary_button(strings.ADD_LEAVE)
-        self._repeat = primary_button(strings.ADD_REPEAT)      # після помилки
-        self._continue = primary_button(strings.ADD_CONTINUE)  # після переривання
+        self._repeat = primary_button(strings.ADD_REPEAT)      # After a failure.
+        self._continue = primary_button(strings.ADD_CONTINUE)  # After an interruption.
         self._to_profile = primary_button(strings.ADD_TO_PROFILE)
         self._leave.clicked.connect(self._open_profile)
         self._to_profile.clicked.connect(self._open_profile)
         self._repeat.clicked.connect(self._replace_form)
         self._continue.clicked.connect(self._start_pipeline)
         for btn in (self._repeat, self._continue, self._to_profile, self._leave):
-            col.addWidget(btn)  # головна над другорядною «До профілю»
+            col.addWidget(btn)  # Primary action above the secondary "Go to profile" button.
         self._stages.hide()
         self._actions.hide()
 
-    # ------------------------------------------------------------ верстка форми
+    # ------------------------------------------------------------ form layout
     def _build_form(self) -> None:
-        # Зона файла: порожня велика або (після додавання) компактна картка з відомостями
+        # File area: large and empty, or a compact details card after a file is added.
         self._drop = DropZone()
         self._drop.file_selected.connect(self._on_file_selected)
         self._drop.file_cleared.connect(self._on_file_cleared)
@@ -386,8 +386,8 @@ class AddSessionScreen(BaseScreen):
         self._lang.currentIndexChanged.connect(lambda _i: self._update_meta())
         self._date = DateField()
 
-        # Рядок полів: мова, дата, а справа (лише в режимі форми) «Почати обробку»
-        # на одній лінії з полями; під нею, поки вона вимкнена, пояснення чому.
+        # Language and date fields, with "Start processing" to the right in form mode.
+        # The hint below explains why the button is disabled.
         self._controls = QWidget()
         grid = QGridLayout(self._controls)
         grid.setContentsMargins(0, 0, 0, 0)
@@ -407,7 +407,7 @@ class AddSessionScreen(BaseScreen):
         self._start_hint.setObjectName("Muted")
         grid.addWidget(self._start_hint, 2, 2, 1, 2, alignment=Qt.AlignmentFlag.AlignRight)
 
-    # ------------------------------------------------------------------ режими
+    # ------------------------------------------------------------------ modes
     def on_open(self, **params: Any) -> None:
         self._load_game_setting()
         if self.is_processing():
@@ -481,8 +481,8 @@ class AddSessionScreen(BaseScreen):
         self._update_start()
 
     def _show_progress_mode(self, resumed: bool = False) -> None:
-        """Свіжий запуск: форма із запитом лишається ліворуч (вимкнена), етапи праворуч.
-        Відкрита готова/перервана сесія: форми немає, лише етапи."""
+        """New run: keep the form on the left (disabled) and stages on the right.
+        Existing or interrupted session: hide the form and show stages only."""
         self._set_form_enabled(False)
         self._start.hide()
         self._start_hint.hide()
@@ -503,7 +503,7 @@ class AddSessionScreen(BaseScreen):
             show_error(self, strings.ADD_WAV_FORMAT)
             return
         if channels != 2:
-            # Реальний фасад прийме лише двоканальний запис (лікар/пацієнт): кажемо одразу
+            # The real facade accepts only two-channel recordings (doctor/patient), so report it now.
             self._drop.clear()
             show_error(self, strings.ADD_NOT_STEREO)
             return
@@ -525,7 +525,7 @@ class AddSessionScreen(BaseScreen):
     def is_processing(self) -> bool:
         return self._registering or self._pipeline_active or (self._worker is not None and self._worker.isRunning())
 
-    # ------------------------------------------------------------------ запуск
+    # ------------------------------------------------------------------ start
     def _on_start(self) -> None:
         path = self._drop.path
         if self.is_processing() or not path or self._patient_id is None:
@@ -562,7 +562,7 @@ class AddSessionScreen(BaseScreen):
         show_error(self, exc)
 
     def _start_pipeline(self) -> None:
-        """Запускає (або повторює) обробку поточної сесії у фоновому потоці."""
+        """Start or retry processing the current session in a background thread."""
         if self._session_id is None or self.is_processing():
             return
         self._pipeline_active = True
@@ -586,7 +586,7 @@ class AddSessionScreen(BaseScreen):
         self._notify_activity()
         self._refresh_state()
 
-    # ---------------------------------------------------- прогрес і завершення
+    # ---------------------------------------------------- progress and completion
     def active_route(self):
         params = {"patient_id": self._patient_id}
         if self._session_id:
@@ -602,7 +602,7 @@ class AddSessionScreen(BaseScreen):
         self._refresh_state()
 
     def _on_progress(self, _step: str, _state: str) -> None:
-        self._refresh_state()  # назви кроків не розбираємо: беремо стан із фасаду
+        self._refresh_state()  # Do not parse stage names; get the state from the facade.
 
     def _on_succeeded(self) -> None:
         self._pipeline_active = False
@@ -618,7 +618,7 @@ class AddSessionScreen(BaseScreen):
         self._set_game_mode(None)
         self._notify_activity()
         show_error(self, exc)
-        self._refresh_state()  # стан «помилка» покаже кнопку «Повторити обробку»
+        self._refresh_state()  # The "error" state shows the "Retry processing" button.
 
     def _refresh_state(self) -> None:
         if self._session_id is None:
@@ -638,7 +638,7 @@ class AddSessionScreen(BaseScreen):
         QTimer.singleShot(0, self._sync_drop_height)
 
     def _apply_actions(self, state: dict) -> None:
-        """Підказка й кнопки залежать лише від стану обробки (див. docstring модуля)."""
+        """The hint and buttons depend only on the processing state (see the module docstring)."""
         running = self.is_processing()
         self._stages.set_footer_visible(running)
         self._hide_actions()

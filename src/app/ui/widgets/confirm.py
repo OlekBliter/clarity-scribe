@@ -1,10 +1,10 @@
-"""Єдиний діалог підтвердження (заголовок, текст, «Скасувати» + дія) у стилі застосунку.
+"""The app's standard confirmation dialog (title, text, "Cancel" + action).
 
-    if ask_confirm(self, "Видалити пацієнта", "Текст…", "Видалити"):          # небезпечна дія
+    if ask_confirm(self, "Видалити пацієнта", "Текст…", "Видалити"):          # destructive action
     if ask_confirm(self, "Затвердити", "Текст…", "Затвердити", destructive=False)
 
-Безрамкове заокруглене вікно; Esc і «Скасувати» закривають, типова кнопка «Скасувати».
-Вигляд задається в theme.qss (QDialog#ConfirmDialog, QFrame#ConfirmCard).
+Frameless rounded window; Esc and "Cancel" close it, and "Cancel" is the default button.
+Appearance is defined in theme.qss (QDialog#ConfirmDialog, QFrame#ConfirmCard).
 """
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ class ConfirmDialog(QDialog):
 
 def ask_confirm(parent: QWidget | None, title: str, text: str, confirm_text: str,
                 destructive: bool = True) -> bool:
-    """True, якщо лікар підтвердив."""
+    """Return True if the doctor confirmed."""
     return ConfirmDialog(parent, title, text, confirm_text, destructive).exec() == QDialog.DialogCode.Accepted
 
 

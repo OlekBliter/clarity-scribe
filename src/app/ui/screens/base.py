@@ -1,4 +1,4 @@
-"""Базовий клас екрана: фасад, роутер і безпечний виклик фасаду у фоні."""
+"""Base screen class: facade, router, and safe background facade calls."""
 from __future__ import annotations
 
 from typing import Any, Callable
@@ -17,12 +17,12 @@ class BaseScreen(QWidget):
         self.router = router
 
     def on_open(self, **params: Any) -> None:
-        """Викликається роутером щоразу, коли екран показують."""
+        """Called by the router whenever the screen is shown."""
 
     def call(self, fn: Callable[..., Any], *args: Any,
              on_success: Callable[[Any], None],
              on_error: Callable[[BaseException], None] | None = None) -> None:
-        """Виклик методу фасаду в потоці. Без on_error помилка йде в Toast."""
+        """Call a facade method in a thread. Without on_error, errors are shown in a Toast."""
         run_async(fn, *args, owner=self, on_success=on_success,
                   on_error=on_error or self._default_error)
 

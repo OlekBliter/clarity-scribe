@@ -1,9 +1,9 @@
-"""Кнопка «⋯» з меню дій над рядком списку (пацієнт, сесія).
+"""A "⋯" button with an action menu for a list row (patient, session).
 
     RowMenuButton([(strings.ROW_MENU_DELETE, self._delete)])
 
-Пункти меню червоні (QMenu#RowMenu у theme.qss). Небезпечні дії роблять
-підтвердження самі (див. confirm.py): меню лише викликає callback.
+Menu items are red (QMenu#RowMenu in theme.qss). Destructive actions handle
+their own confirmation (see confirm.py); the menu only calls the callback.
 """
 from __future__ import annotations
 
@@ -23,13 +23,13 @@ class RowMenuButton(ActionIcon):
         self.clicked.connect(self._open_menu)
 
     def set_actions(self, actions: list[tuple[str, Callable[[], None]]]) -> None:
-        """Задати пункти пізніше (коли кнопку створює view, а дії знає екран)."""
+        """Set menu items later (when the view creates the button but the screen provides the actions)."""
         self._actions = actions
 
     def _open_menu(self) -> None:
         menu = QMenu(self)
         menu.setObjectName("RowMenu")
-        # Прозоре тло без системної тіні: інакше кути меню не можуть бути заокругленими
+        # Transparent background without the system shadow; otherwise the menu corners cannot be rounded.
         menu.setWindowFlags(menu.windowFlags() | Qt.WindowType.FramelessWindowHint
                             | Qt.WindowType.NoDropShadowWindowHint)
         menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)

@@ -1,4 +1,4 @@
-"""Фабрики кнопок. Вигляд повністю в QSS (objectName)."""
+"""Button factories. Appearance is defined entirely in QSS (objectName)."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt

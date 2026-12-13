@@ -1,7 +1,7 @@
-"""Віджети картки «Резервна копія»: рядки дій і діалог підтвердження імпорту.
+"""Backup card widgets: action rows and the import confirmation dialog.
 
-Кольори задаються в theme.qss (зона 16): гліфи малюються кольором ``color``
-з QSS, тож у Python немає жодного кольору.
+Colors are set in theme.qss (section 16): glyphs use the QSS ``color``
+property, so no colors are defined in Python.
 """
 from __future__ import annotations
 
@@ -25,14 +25,14 @@ from PySide6.QtWidgets import (
 from src.app.ui import metrics, strings
 from src.app.ui.widgets.buttons import danger_button, outline_button, secondary_button
 
-# Гліфи намальовано в сітці 24×24 і масштабовано до потрібного розміру.
+# Glyphs are drawn on a 24×24 grid and scaled to the required size.
 _GRID = 24.0
-# QSS не вміє тіні, тому колір тіні діалогу задано тут (slate-900, ~30 %).
+# QSS cannot set shadows, so the dialog shadow color is defined here (slate-900, ~30%).
 _SHADOW_RGBA = (15, 23, 42, 80)
 
 
 class BackupGlyph(QLabel):
-    """Векторна іконка в кружечку; вигляд — QLabel#BackupGlyph[kind=…] у QSS.
+    """Vector icon in a circle; styled by QLabel#BackupGlyph[kind=…] in QSS.
 
     kind: export | import | warning | file | lock | check | remove
     """
@@ -46,7 +46,7 @@ class BackupGlyph(QLabel):
         self._glyph = glyph
 
     def paintEvent(self, event) -> None:
-        super().paintEvent(event)  # фон і заокруглення з QSS
+        super().paintEvent(event)  # Background and rounding from QSS.
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         offset = (self.width() - self._glyph) / 2
@@ -60,11 +60,11 @@ class BackupGlyph(QLabel):
 
 def _draw(p: QPainter, kind: str, color) -> None:
     tray = QPolygonF([QPointF(4, 14), QPointF(4, 19.5), QPointF(20, 19.5), QPointF(20, 14)])
-    if kind == "export":  # стрілка вниз у лоток: «зберегти на диск»
+    if kind == "export":  # Down arrow into a tray: save to disk.
         p.drawLine(QPointF(12, 3.5), QPointF(12, 14))
         p.drawPolyline(QPolygonF([QPointF(7.5, 9.5), QPointF(12, 14), QPointF(16.5, 9.5)]))
         p.drawPolyline(tray)
-    elif kind == "import":  # стрілка вгору з лотка: «завантажити з диска»
+    elif kind == "import":  # Up arrow from a tray: load from disk.
         p.drawLine(QPointF(12, 14), QPointF(12, 3.5))
         p.drawPolyline(QPolygonF([QPointF(7.5, 8), QPointF(12, 3.5), QPointF(16.5, 8)]))
         p.drawPolyline(tray)
@@ -73,7 +73,7 @@ def _draw(p: QPainter, kind: str, color) -> None:
         p.drawLine(QPointF(12, 9), QPointF(12, 13.5))
         p.setBrush(color)
         p.drawEllipse(QPointF(12, 16.8), 0.6, 0.6)
-    elif kind == "file":  # архів: аркуш із «блискавкою» zip
+    elif kind == "file":  # Archive: a page with a ZIP "lightning bolt".
         p.drawPolyline(QPolygonF([QPointF(14, 3), QPointF(6, 3), QPointF(6, 21),
                                   QPointF(18, 21), QPointF(18, 7), QPointF(14, 3)]))
         p.drawPolyline(QPolygonF([QPointF(14, 3), QPointF(14, 7), QPointF(18, 7)]))
@@ -91,7 +91,7 @@ def _draw(p: QPainter, kind: str, color) -> None:
 
 
 class BackupActionRow(QFrame):
-    """Рядок дії: іконка, назва, пояснення, кнопка праворуч."""
+    """Action row: icon, title, description, and a button on the right."""
 
     def __init__(self, kind: str, title: str, hint: str, button_text: str,
                  parent: QWidget | None = None) -> None:
@@ -115,13 +115,13 @@ class BackupActionRow(QFrame):
         text.addWidget(hint_label)
         row.addLayout(text, stretch=1)
 
-        self.button = outline_button(button_text)  # як «Відкрити теку» у цій самій формі
+        self.button = outline_button(button_text)  # Same style as "Open folder" in this form.
         self.button.setMinimumWidth(metrics.BACKUP_BUTTON_MIN_WIDTH)
         row.addWidget(self.button, alignment=Qt.AlignmentFlag.AlignVCenter)
 
 
 def backup_note() -> QFrame:
-    """Підказка про шифрування з іконкою замка."""
+    """Encryption hint with a lock icon."""
     frame = QFrame()
     frame.setObjectName("BackupNote")
     row = QHBoxLayout(frame)
@@ -137,7 +137,7 @@ def backup_note() -> QFrame:
 
 
 def format_size(size: int) -> str:
-    """4 222 → «4,1 КБ»; українські одиниці й десяткова кома."""
+    """Format 4,222 as "4.1 KB", using Ukrainian units and a decimal comma."""
     value = float(size)
     for unit in strings.SETTINGS_SIZE_UNITS:
         if value < 1024 or unit == strings.SETTINGS_SIZE_UNITS[-1]:
@@ -148,12 +148,12 @@ def format_size(size: int) -> str:
 
 
 class ImportConfirmDialog(QDialog):
-    """Підтвердження імпорту: що за файл і що станеться з поточними даними."""
+    """Import confirmation: file details and what will happen to the current data."""
 
     def __init__(self, parent: QWidget | None, path: str, info: dict) -> None:
         super().__init__(parent)
-        # Вікно накриває все головне вікно напівпрозорим затемненням (QSS),
-        # а картка з тінню стоїть по центру — так вона не зливається з фоном.
+        # Cover the main window with a translucent overlay (QSS),
+        # and center the shadowed card so it stands out from the background.
         self.setObjectName("ImportBackdrop")
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -205,19 +205,19 @@ class ImportConfirmDialog(QDialog):
         col.addSpacing(metrics.SPACING_SMALL)
         col.addLayout(buttons)
 
-        # Безпечна дія за замовчуванням: Enter і Esc скасовують.
+        # Safe default action: Enter and Esc cancel.
         cancel.setDefault(True)
         cancel.setFocus()
 
     def paintEvent(self, event) -> None:
-        """Малює затемнення з QSS (QDialog сам фон зі стилю не малює)."""
+        """Draw the QSS overlay (QDialog does not draw its styled background automatically)."""
         option = QStyleOption()
         option.initFrom(self)
         painter = QPainter(self)
         self.style().drawPrimitive(QStyle.PrimitiveElement.PE_Widget, option, painter, self)
 
     def showEvent(self, event) -> None:
-        """Розтягує затемнення на все головне вікно."""
+        """Stretch the overlay across the entire main window."""
         host = self.parentWidget().window() if self.parentWidget() else None
         if host is not None:
             self.setGeometry(host.geometry())
@@ -270,7 +270,7 @@ class ImportConfirmDialog(QDialog):
 
 
 def _backup_date(path: Path, info: dict) -> str:
-    """Дата створення копії з маніфесту; якщо її немає — дата зміни файлу."""
+    """Backup creation date from the manifest, or the file modification date if absent."""
     try:
         moment = datetime.fromisoformat(info["created_at"]) if info.get("created_at") \
             else datetime.fromtimestamp(path.stat().st_mtime)
@@ -280,5 +280,5 @@ def _backup_date(path: Path, info: dict) -> str:
 
 
 def confirm_import(parent: QWidget, path: str, info: dict) -> bool:
-    """True, якщо лікар підтвердив заміну даних; info — відповідь inspect_backup."""
+    """Return True if the doctor confirmed replacing the data; info is the inspect_backup response."""
     return ImportConfirmDialog(parent, path, info).exec() == QDialog.DialogCode.Accepted

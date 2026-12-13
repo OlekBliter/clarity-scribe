@@ -1,4 +1,4 @@
-"""Головне вікно: бічна панель + стек екранів + Toast."""
+"""Main window: sidebar + screen stack + Toast."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -22,7 +22,7 @@ from src.app.ui.screens.session import SessionScreen
 from src.app.ui.screens.settings import SettingsScreen
 from src.app.ui.widgets.toast import Toast
 
-# Який пункт меню підсвічувати для екрана (усе інше належить до "Пацієнти")
+# Which menu item to highlight for each screen (everything else belongs to "Patients")
 _NAV_GROUP = {Route.ARCHIVE: Route.ARCHIVE, Route.SETTINGS: Route.SETTINGS}
 
 
@@ -65,7 +65,7 @@ class MainWindow(QMainWindow):
         self.toast = Toast(self)
         self.router.go_root(Route.PATIENTS)
 
-    # ---- сайдбар ----
+    # ---- sidebar ----
     def _build_sidebar(self) -> QWidget:
         side = QWidget()
         side.setObjectName("Sidebar")
@@ -122,10 +122,10 @@ class MainWindow(QMainWindow):
         col.addWidget(note)
         return side
 
-    # ---- маршрути ----
+    # ---- routes ----
     def _register_routes(self) -> None:
-        """Усі екрани підключені один раз. Розробники правлять лише свої
-        screens/<назва>/screen.py і сюди не повертаються."""
+        """All screens are registered once. Developers should edit only their
+        screens/<name>/screen.py and not return here."""
         f, r = self.facade, self.router
         screens = {
             Route.PATIENTS: PatientsScreen,

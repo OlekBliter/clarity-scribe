@@ -66,7 +66,7 @@ class SessionView(QWidget):
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.badge = Badge()
         # Header actions: destructive and export live top-right, like the medical card.
-        self.delete = RowMenuButton([], self)  # «⋯» із пунктом «Видалити» (дію задає екран)
+        self.delete = RowMenuButton([], self)  # "⋯" with a "Delete" item (the screen provides the action).
         self.delete.setAccessibleName(S.SESSION_DELETE)
         self.export = outline_button(S.SESSION_EXPORT)
         self.top_actions = QWidget()
@@ -74,7 +74,7 @@ class SessionView(QWidget):
         top_actions.setContentsMargins(0, 0, 0, 0)
         top_actions.setSpacing(M.SPACING)
         top_actions.addWidget(self.export)
-        top_actions.addWidget(self.delete)  # «⋯» крайня справа
+        top_actions.addWidget(self.delete)  # Keep "⋯" at the far right.
         top = self._top = QGridLayout()
         top.setSpacing(M.SPACING)
         top.addWidget(self.back, 0, 0, Qt.AlignmentFlag.AlignVCenter)

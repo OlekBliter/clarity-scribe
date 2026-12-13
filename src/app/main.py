@@ -1,11 +1,11 @@
-"""Точка входу UI.
+"""UI entry point.
 
-Запуск з кореня репозиторію:
-    python -m src.app.main --stub      # заглушка (без вікна пароля)
-    python -m src.app.main             # реальний фасад
+Run from the repository root:
+    python -m src.app.main --stub      # stub (without the password window)
+    python -m src.app.main             # real facade
 
-З реальним фасадом перед головним вікном показується вхід за паролем
-(перший запуск: створення пароля).
+With the real facade, password login is shown before the main window
+(first launch: create a password).
 """
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ from src.app.ui.theme.loader import load_theme
 
 
 def make_facade(use_stub: bool):
-    """Створює фасад: заглушку (--stub, із затримкою кроків) або реальний."""
+    """Create the facade: a stub (--stub, with step delays) or the real one."""
     if use_stub:
-        # Заглушка зі затримкою кроків: create_facade(True) створює її з step_delay=0.0,
-        # тоді всі етапи «виконуються» миттєво і анімації прогресу не видно.
+        # The delayed stub is created by create_facade(True) with step_delay=0.0,
+        # so every stage "runs" instantly and progress animations are not visible.
         from src.services.facade import ClarityScribeFacadeStub
         return ClarityScribeFacadeStub(step_delay=0.6)
     from src.services.facade import create_facade
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         return _startup_failed(exc)
 
-    # Без входу головне вікно (і дані пацієнтів) не створюються взагалі.
+    # Without login, the main window (and patient data) is never created.
     if not args.stub and not authenticate(facade):
         return 0
 

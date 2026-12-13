@@ -1,16 +1,16 @@
-"""Вхід у застосунок: створення пароля (перший запуск), вхід, скидання за ключем.
+"""Application authentication: create a password (first launch), log in, or reset with a key.
 
-Фасад (методи, які використовує цей екран):
+Facade methods used by this screen:
 - get_auth_state() -> {"password_set": bool, "locked_seconds": int}
 - set_password(password) -> recovery_key
-- verify_password(password) -> None           (FacadeError, якщо пароль невірний)
-- reset_password(recovery_key, new_password) -> новий recovery_key
+- verify_password(password) -> None           (FacadeError if the password is incorrect)
+- reset_password(recovery_key, new_password) -> new recovery_key
 
-Використання (main.py):
-    if not authenticate(facade):      # False: вікно закрито без входу
+Usage (main.py):
+    if not authenticate(facade):      # False: the window was closed without logging in
         return 0
 
-Esc вікно не закриває; закриття вікна без входу завершує застосунок.
+Esc does not close the window; closing it without logging in exits the application.
 """
 from __future__ import annotations
 
@@ -63,10 +63,10 @@ class AuthDialog(QDialog):
         self.setObjectName("AuthDialog")
         self.setWindowTitle(strings.APP_NAME)
         self.setModal(True)
-        self.setFixedWidth(metrics.AUTH_DIALOG_WIDTH)  # розмір далі задає _fit()
+        self.setFixedWidth(metrics.AUTH_DIALOG_WIDTH)  # _fit() sets the size from here on.
         self._busy = False
-        self._closed = False        # після закриття вікно більше не перераховує розмір
-        self._fit_pending = False   # один відкладений перерахунок, а не черга
+        self._closed = False        # Do not recalculate the size after the dialog closes.
+        self._fit_pending = False   # At most one deferred recalculation, not a queue.
         self._fitting = False
         self._lock_left = 0
         self._lock_timer = QTimer(self)
@@ -90,14 +90,14 @@ class AuthDialog(QDialog):
             self._stack.addWidget(widget)
             widget.installEventFilter(self)
         self._key_page.resized.connect(self._fit_later)
-        # Будь-яка зміна тексту/помилки під полем може змінити висоту сторінки
+        # Any change to field or error text can change the page height.
         for edit in self.findChildren(QLineEdit):
             edit.textChanged.connect(self._fit_later)
             edit.editingFinished.connect(self._fit_later)
         self._show(_Page.LOADING)
         QTimer.singleShot(0, self._load_state)
 
-    # ------------------------------------------------------------ сторінки
+    # ------------------------------------------------------------ pages
     def _build_create(self) -> QWidget:
         page, col = QWidget(), QVBoxLayout()
         page.setLayout(col)
@@ -177,7 +177,7 @@ class AuthDialog(QDialog):
         back = outline_button(strings.AUTH_BACK)
         back.clicked.connect(lambda: self._show(_Page.LOGIN))
         col.addWidget(self._reset_btn)
-        col.addSpacing(metrics.AUTH_BUTTON_GAP)  # жорсткий проміжок: кнопки не мають торкатись
+        col.addSpacing(metrics.AUTH_BUTTON_GAP)  # Fixed gap: the buttons must not touch.
         col.addWidget(back)
         return page
 
@@ -197,7 +197,7 @@ class AuthDialog(QDialog):
             QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password) for e in edits])
         return box
 
-    # ------------------------------------------------------------ правила
+    # ------------------------------------------------------------ validation
     @staticmethod
     def _pw_error(edit: QLineEdit) -> str | None:
         if len(edit.text()) < metrics.AUTH_MIN_PASSWORD_LEN:
@@ -219,7 +219,7 @@ class AuthDialog(QDialog):
             field.refresh()
         self._reset_btn.setEnabled(not self._busy and not any(f.error() for f in self._reset_fields))
 
-    # ------------------------------------------------------------ навігація
+    # ------------------------------------------------------------ navigation
     def _show(self, page: _Page) -> None:
         self._stack.setCurrentIndex(int(page))
         default = {_Page.CREATE: "_create_btn", _Page.LOGIN: "_login_btn",
@@ -233,7 +233,7 @@ class AuthDialog(QDialog):
         self._fit()
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt API)
-        # будь-яка зміна вмісту сторінки (з'явився/зник текст помилки) → перерахувати розмір
+        # Any page content change (error text appears or disappears) requires a size recalculation.
         if (event.type() == QEvent.Type.LayoutRequest and not self._fitting
                 and obj is self._stack.currentWidget()):
             self._fit_later()
@@ -250,15 +250,15 @@ class AuthDialog(QDialog):
         QTimer.singleShot(0, self._fit)
 
     def done(self, result: int) -> None:
-        # Без цього відкладені перерахунки жили б і після входу та гальмували головне вікно
+        # Without this, deferred recalculations would continue after login and slow down the main window.
         self._closed = True
         super().done(result)
 
     def _fit(self) -> None:
-        """Розмір вікна = розмір поточної сторінки; вікно не можна розтягнути.
+        """The window matches the current page size and cannot be resized.
 
-        QStackedWidget не вміє рахувати висоту тексту з переносом (рядки обрізались би),
-        тому висоту сторінки рахуємо тут для фіксованої ширини й задаємо вікну.
+        QStackedWidget cannot calculate the height of wrapped text (lines would be clipped),
+        so calculate the page height here at a fixed width and set it on the window.
         """
         self._fit_pending = False
         if self._closed or self._fitting:
@@ -276,7 +276,7 @@ class AuthDialog(QDialog):
         if inner is None:
             height = metrics.AUTH_LOADING_HEIGHT
         else:
-            # Розміри кнопок/полів залежать від QSS (відступи, рамки) — рахуємо лише після polish
+            # Button and field sizes depend on QSS (padding, borders), so calculate only after polish.
             page.ensurePolished()
             for child in page.findChildren(QWidget):
                 child.ensurePolished()
@@ -287,18 +287,18 @@ class AuthDialog(QDialog):
                              inner.minimumHeightForWidth(width))
         total = (2 * metrics.AUTH_DIALOG_PADDING + self._brand.sizeHint().height()
                  + self._root.spacing() + height)
-        if self._stack.height() != height or self.height() != total:  # без зайвих подій розкладки
+        if self._stack.height() != height or self.height() != total:  # Avoid unnecessary layout events.
             self._stack.setFixedHeight(height)
             self.setFixedSize(metrics.AUTH_DIALOG_WIDTH, total)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt API)
         if event.key() == Qt.Key.Key_Escape:
-            event.ignore()  # Esc не має закривати вікно входу
+            event.ignore()  # Esc must not close the login window.
             return
         super().keyPressEvent(event)
 
     def reject(self) -> None:
-        # На сторінці з ключем закрити вікно не можна: пароль уже створено, а ключ треба зберегти.
+        # Do not close the key page: the password is set, and the recovery key must be saved.
         if self._stack.currentIndex() == int(_Page.KEY):
             return
         super().reject()
@@ -315,7 +315,7 @@ class AuthDialog(QDialog):
         self._set_busy(False)
         self._fit_later()
 
-    # ------------------------------------------------------------ дії
+    # ------------------------------------------------------------ actions
     def _load_state(self) -> None:
         run_async(self.facade.get_auth_state, owner=self, on_success=self._on_state,
                   on_error=self._on_state_error)
@@ -356,7 +356,7 @@ class AuthDialog(QDialog):
         self._login_pw.clear()
         self._fail(self._login_error, exc)
         self._login_pw.setFocus()
-        # Скільки ще чекати, знає фасад (лічильник спроб зберігається між запусками)
+        # The facade knows how long to wait (the attempt counter persists across launches).
         run_async(self.facade.get_auth_state, owner=self,
                   on_success=lambda s: self._start_lock(int(s.get("locked_seconds") or 0)),
                   on_error=lambda _e: None)
@@ -381,7 +381,7 @@ class AuthDialog(QDialog):
         self._key_page.clear_key()
         self.accept()
 
-    # ------------------------------------------------------------ пауза після спроб
+    # ------------------------------------------------------------ lockout after failed attempts
     def _start_lock(self, seconds: int) -> None:
         self._lock_left = max(seconds, 0)
         if self._lock_left:
@@ -404,5 +404,5 @@ class AuthDialog(QDialog):
 
 
 def authenticate(facade) -> bool:
-    """Показує вікно входу; True, якщо лікар увійшов (False: вікно закрито)."""
+    """Show the login window; True if the doctor logged in (False if the window was closed)."""
     return AuthDialog(facade).exec() == QDialog.DialogCode.Accepted
