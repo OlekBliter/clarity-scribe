@@ -1,10 +1,10 @@
 """All UI text. Do not define strings in widgets; use this module instead.
 
-Each developer should add strings ONLY to their own section below to avoid
-merge conflicts. Names: SCREEN_PURPOSE, for example SESSION_EXPORT_NOTE.
+Group strings by screen or feature. Use names that describe their purpose,
+for example SESSION_EXPORT_NOTE.
 """
 
-# --- Shared (team lead only) ---
+# --- Shared UI ---
 APP_NAME = "ClarityScribe"
 NAV_PATIENTS = "Пацієнти"
 NAV_ARCHIVE = "Архів"
@@ -23,7 +23,7 @@ BADGE_APPROVED = "Підтверджено"
 BADGE_PROCESSING = "Обробка запису…"
 BADGE_ERROR = "Помилка обробки"
 
-# --- Leader: Patients, Profile, Add Session ---
+# --- Patients, Profile, Add Session ---
 PATIENTS_TITLE = "Пацієнти"
 PATIENTS_SEARCH_PLACEHOLDER = "Пошук за ім'ям"
 PATIENTS_ADD = "Додати пацієнта"
@@ -81,7 +81,7 @@ ADD_START_HINT = "Додайте аудіофайл, щоб запустити �
 ADD_FAILED_HINT = "Обробку перервано. Продовжте зі збереженого етапу або виберіть інший запис."
 ADD_UNFINISHED_HINT = "Обробку цієї сесії не завершено. Її можна продовжити: запис уже збережено."
 
-# --- Kobylnyk: Session Screen ---
+# --- Session screen ---
 SESSION_LOADING = "Завантаження сесії…"
 SESSION_EMPTY = "Нотатка сесії порожня"
 SESSION_EMPTY_SECTION = "Немає даних"
@@ -149,7 +149,7 @@ AUDIO_TIMESTAMP = "{minutes:02d}:{seconds:02d}"
 AUDIO_TIME = "{current} / {total}"
 
 
-# --- Lavryk: Medical Card, Dynamics ---
+# --- Medical card and dynamics ---
 MEDCARD_REMOVE_SOURCE = "Прибрати джерело з цього поля"
 MEDCARD_OPEN_BLOCK = "Відкрити"
 MEDCARD_PANEL_CLOSE = "×"
@@ -272,7 +272,7 @@ DYNAMICS_SLOPE_UNITS = {
     "f0_variability_sd": "Гц",
 }
 
-# --- Veronika: New Patient, Settings, Archive ---
+# --- New patient, Settings, Archive ---
 NEW_PATIENT_TITLE = "Новий пацієнт"
 NEW_PATIENT_SUBTITLE = "Усі поля основних контактів обов'язкові. Екстрений контакт можна не заповнювати."
 NEW_PATIENT_CARD_MAIN = "Основні контакти"

@@ -1,9 +1,9 @@
 """Sizes, padding, and spacing. Widgets should not contain magic numbers.
 
-Add your constants to your own section (see comments) to avoid conflicts.
+Group constants by feature to keep related layout metrics together.
 """
 
-# --- Shared (team lead only) ---
+# --- Shared UI ---
 WINDOW_MIN_WIDTH = 1024
 WINDOW_MIN_HEIGHT = 640
 SIDEBAR_WIDTH = 240
@@ -19,7 +19,7 @@ SEARCH_MAX_WIDTH = 360
 TOAST_MS = 4000
 TOAST_BOTTOM_OFFSET = 40
 
-# --- Leader ---
+# --- Patient forms and shared controls ---
 NAME_MIN_LEN = 3
 NAME_MAX_LEN = 100
 OTHER_MIN_LEN = 2
@@ -67,7 +67,7 @@ GAME_SIDE_WIDTH_WIDE = 360
 GAME_SIDE_WIDTH_NARROW = 240
 GAME_FIELD_MIN_WIDTH = 300
 
-# --- Kobylnyk ---
+# --- Session screen ---
 SESSION_MARGIN = CONTENT_MARGIN  # same as the medical card
 SESSION_COMPACT_WIDTH = 980
 SESSION_NARROW_WIDTH = 600
@@ -107,7 +107,7 @@ TRANSCRIPT_MARGINS = (0, 0, 0, 0)
 TRANSCRIPT_SCROLL_MS = 180
 
 
-# --- Lavryk ---
+# --- Medical card and dynamics ---
 MEDCARD_PREVIEW_LINES = 3
 MEDCARD_PREVIEW_SOURCES = 2
 MEDCARD_PANEL_EDITOR_HEIGHT = 130
@@ -133,12 +133,12 @@ SPARKLINE_HOVER_RADIUS = 6.0
 SPARKLINE_GRID_WIDTH = 1.0
 SPARKLINE_BUBBLE_GAP = 12
 
-# --- Veronika ---
+# --- Patient profile ---
 PROFILE_SKELETON_COUNT = 3
 PROFILE_SKELETON_WIDTH = 560
 PROFILE_SKELETON_HEIGHT = 68
 
-# --- Kostya ---
+# --- Backup ---
 BACKUP_ROW_PADDING = 14
 BACKUP_ROW_SPACING = 14
 BACKUP_NOTE_PADDING = 12
