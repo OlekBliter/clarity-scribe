@@ -1,11 +1,11 @@
-"""Картка «Обробка запису»: етапи обробки та їхні стани.
+"""Processing card: processing stages and their states.
 
-Використання:
+Usage:
     stages = StageList()
-    stages.set_states(state["stages"])   # відповідь get_processing_state
-    stages.set_error(state["error"])     # текст помилки або None
+    stages.set_states(state["stages"])   # result of get_processing_state
+    stages.set_error(state["error"])     # error text or None
 
-Окремий запуск для перегляду:  python -m src.app.ui.widgets.stage_list
+Run separately to preview:  python -m src.app.ui.widgets.stage_list
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from src.app.ui import metrics, strings
 from src.app.ui.qt_helpers import clear_layout
 from src.app.ui.widgets.badge import Badge
 
-# стан етапу з фасаду -> (текст, variant бейджа)
+# Facade stage state -> (text, badge variant)
 _STATE_STYLE = {
     "done": (strings.STAGE_STATE_DONE, "success"),
     "running": (strings.STAGE_STATE_RUNNING, "warning"),
@@ -73,7 +73,7 @@ class StageList(QFrame):
         self._error.setVisible(bool(text))
 
     def set_footer_visible(self, visible: bool) -> None:
-        """Підпис «Готову нотатку знайдете…» доречний лише поки обробка йде."""
+        """The "Find the completed note..." caption is relevant only while processing."""
         self._footer.setVisible(visible and bool(self._footer.text()))
 
     def reset(self) -> None:

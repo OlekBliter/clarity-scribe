@@ -1,17 +1,17 @@
-"""Список вибору у стилі shadcn Select: поле з шевроном ˅ + спливна картка з пунктами.
+"""shadcn-style Select: a field with a ˅ chevron and a popover card of options.
 
-Заміна QComboBox (увесь API QComboBox лишається: addItem, currentData,
+Replacement for QComboBox (preserves its API: addItem, currentData,
 currentIndexChanged, activated, setPlaceholderText …):
     lang = Select()
     lang.addItem("Українська", "uk")
 
-Картка відкривається під полем з плавною появою (Popover), не вужча за поле;
-обраний пункт позначено галочкою, пункт під курсором/клавіатурою підсвічено.
-Клавіатура: Space/Alt+↓/F4 — відкрити, ↑/↓ — по пунктах, Enter — обрати, Esc — закрити.
-Колесо миші над закритим полем значення не змінює — прокручується сторінка.
-Вигляд — theme.qss: Select, QFrame#SelectContent, QListView#SelectList.
+The card opens below the field with a fade (Popover) and is at least as wide as the field;
+the selected option has a checkmark, and the hovered or focused option is highlighted.
+Keyboard: Space/Alt+↓/F4 — open, ↑/↓ — move through options, Enter — select, Esc — close.
+The mouse wheel does not change a closed field's value; it scrolls the page instead.
+Appearance is defined in theme.qss: Select, QFrame#SelectContent, QListView#SelectList.
 
-Окремий запуск:  python -m src.app.ui.widgets.select
+Run separately:  python -m src.app.ui.widgets.select
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from src.app.ui.widgets.popover import Popover, draw_check, draw_chevron, icon_p
 
 
 class _ItemDelegate(QStyledItemDelegate):
-    """Рядок фіксованої висоти; обраному пункту — галочка праворуч."""
+    """Fixed-height row; the selected option has a checkmark on the right."""
 
     def __init__(self, select: "Select", parent=None) -> None:
         super().__init__(parent)
@@ -93,7 +93,7 @@ class _SelectPopup(Popover):
             view.scrollTo(current, QAbstractItemView.ScrollHint.PositionAtCenter)
 
     def _fit(self) -> None:
-        """Висота — до maxVisibleItems рядків, ширина — найдовший пункт, але не вужче за поле."""
+        """Height fits up to maxVisibleItems rows; width fits the longest option but is at least as wide as the field."""
         select = self._select
         rows = select.count()
         visible = min(rows, max(1, select.maxVisibleItems()))
@@ -126,9 +126,9 @@ class _SelectPopup(Popover):
 
 
 class Select(QComboBox):
-    """QComboBox із випадною карткою shadcn. Шеврон малюється сам (стрілку стилю вимкнено в QSS)."""
+    """QComboBox with a shadcn popover card. Draws its own chevron (the style arrow is disabled in QSS)."""
 
-    # Підкласи (чип швидкості, місяць/рік у календарі) підлаштовують шеврон
+    # Subclasses (speed chip, calendar month/year) can adjust the chevron.
     chevron_inset: float = metrics.CHEVRON_INSET
     chevron_size: float = metrics.CHEVRON_SIZE
     chevron_muted: bool = True
@@ -160,7 +160,7 @@ class Select(QComboBox):
         repolish(self)
 
     def wheelEvent(self, event) -> None:  # noqa: N802 (Qt API)
-        # Колесо не перемикає значення (як у shadcn): подія йде батькові, і сторінка прокручується
+        # The wheel does not change the value (as in shadcn): pass the event to the parent to scroll the page.
         event.ignore()
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt API)

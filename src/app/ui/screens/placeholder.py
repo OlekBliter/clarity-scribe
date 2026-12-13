@@ -1,4 +1,4 @@
-"""Тимчасовий екран-заглушка. Кожен розробник замінює його своїм екраном."""
+"""Temporary placeholder screen. Each developer replaces it with their own screen."""
 from __future__ import annotations
 
 from typing import Any

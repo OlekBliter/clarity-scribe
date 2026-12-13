@@ -1,13 +1,13 @@
-"""Екран створення нового пацієнта.
+"""New Patient screen.
 
-Фасад (методи, які використовує цей екран):
+Facade method used by this screen:
 - create_patient(contacts: dict) -> str (patient_id)
 
-Правила форми:
-- усі поля «Основних контактів» обов'язкові;
-- «Екстрений контакт» можна не заповнювати, але якщо заповнене або позначене
-  хоч щось (ім'я, стосунок, телефон, згода), то обов'язкове все, включно зі згодою;
-- «Далі» активна, лише коли форма коректна; під кнопкою пояснення, чого бракує.
+Form rules:
+- all "Main contacts" fields are required;
+- "Emergency contact" can be left empty, but if anything is entered or selected
+  (name, relationship, phone, consent), all fields including consent are required;
+- "Next" is enabled only when the form is valid; a hint below explains what is missing.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ _EMERG_KEYS = ("emerg_name", "emerg_relation", "emerg_phone", "emerg_consent")
 
 
 class NewPatientScreen(BaseScreen):
-    """Форма створення нового пацієнта з двома картками контактів."""
+    """New patient form with two contact cards."""
 
     def __init__(self, facade, router, parent=None) -> None:
         super().__init__(facade, router, parent)
@@ -39,7 +39,7 @@ class NewPatientScreen(BaseScreen):
         self._fields: dict[str, FormField] = {}
         self._init_ui()
 
-    # ------------------------------------------------------------ верстка
+    # ------------------------------------------------------------ layout
     def _init_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(*(metrics.CONTENT_MARGIN,) * 4)
@@ -164,16 +164,16 @@ class NewPatientScreen(BaseScreen):
                       self._emerg_active(), self.emerg_consent_check.isChecked()))
         return card
 
-    # ------------------------------------------------------------ правила
+    # ------------------------------------------------------------ validation
     def _emerg_active(self) -> bool:
-        """Блок екстреного контакту «в роботі»: заповнено або позначено хоч щось."""
+        """The emergency contact section is active if anything is entered or selected."""
         return (bool(self.emerg_name_input.text().strip())
                 or not self.emerg_rel_input.is_empty()
                 or bool(self.emerg_phone_input.text().strip())
                 or self.emerg_consent_check.isChecked())
 
     def _emerg_error(self, is_empty: bool, check) -> str | None:
-        """Порожнє поле блоку: помилка, якщо блок активний; заповнене: перевірка формату."""
+        """An empty field is an error when the section is active; otherwise validate its format."""
         if is_empty:
             return strings.VALIDATION_REQUIRED if self._emerg_active() else None
         return check()
@@ -185,14 +185,14 @@ class NewPatientScreen(BaseScreen):
             edit.setText(formatted)
 
     def _first_missing(self) -> str | None:
-        """Ключ першого некоректного поля у порядку на екрані (або None)."""
+        """Key of the first invalid field in screen order, or None."""
         for key in _MAIN_KEYS + _EMERG_KEYS:
             if self._fields[key].error():
                 return key
         return None
 
     def _refresh(self) -> None:
-        """Оновлює помилки під полями, активність «Далі» та пояснення біля неї."""
+        """Update field errors, the "Next" button state, and its hint."""
         for field in self._fields.values():
             field.refresh()
         missing = self._first_missing()
@@ -201,7 +201,7 @@ class NewPatientScreen(BaseScreen):
             "" if missing is None
             else strings.NEW_PATIENT_NEXT_HINT.format(what=strings.NEW_PATIENT_MISSING[missing]))
 
-    # ------------------------------------------------------------ дії
+    # ------------------------------------------------------------ actions
     def _collect_contacts(self) -> dict:
         contacts = {
             "preferred_name": validation.collapse_spaces(self.name_input.text()),
@@ -220,7 +220,7 @@ class NewPatientScreen(BaseScreen):
         return contacts
 
     def _on_next(self) -> None:
-        if self._submitting or self._first_missing() is not None:  # страховка: кнопка мала бути вимкнена
+        if self._submitting or self._first_missing() is not None:  # Safety check: the button should be disabled.
             return
         self._submitting = True
         generation = self._generation
@@ -240,8 +240,8 @@ class NewPatientScreen(BaseScreen):
             self._on_created(patient_id)
 
     def _on_created(self, patient_id: str) -> None:
-        # Звичайний потік: профіль нового пацієнта («Сесій ще немає») -> «Додати першу сесію».
-        # go_root скидає історію, тож «Назад» з профілю веде до списку, а не до порожньої форми.
+        # Normal flow: new patient's profile ("No sessions yet") -> "Add first session".
+        # go_root clears history, so Back from the profile goes to the list, not the empty form.
         self.router.go_root(Route.PATIENTS)
         self.router.go(Route.PATIENT_PROFILE, patient_id=patient_id)
 

@@ -1,6 +1,6 @@
-"""Список пацієнтів (еталонний екран: за ним робимо решту).
+"""Patient list (the reference screen for the others).
 
-Фасад: list_patients(query) ->
+Facade: list_patients(query) ->
   [{"patient_id", "name", "subtitle", "badge": review|approved|processing|error|None}]
 """
 from __future__ import annotations
@@ -68,7 +68,7 @@ class PatientsScreen(BaseScreen):
                   on_success=lambda items: self._render(items, rid))
 
     def _render(self, items: list[dict], rid: int) -> None:
-        if rid != self._request_id:  # застарілу відповідь ігноруємо
+        if rid != self._request_id:  # Ignore stale responses.
             return
         clear_layout(self._list)
         if not items:
@@ -88,7 +88,7 @@ class PatientsScreen(BaseScreen):
             self._list.addWidget(card)
 
     def _confirm_delete(self, patient_id: str, name: str) -> None:
-        """Видалення пацієнта з меню «⋯» рядка: підтвердження, фасад, оновлення списку."""
+        """Delete a patient from the row's "⋯" menu: confirm, call the facade, and refresh the list."""
         if not confirm_destructive(
             self, strings.PATIENT_ROW_DELETE_TITLE,
             strings.PROFILE_DELETE_TEXT.format(name=name), strings.PROFILE_DELETE_CONFIRM,

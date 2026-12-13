@@ -1,23 +1,23 @@
-"""Поле дати у стилі shadcn «Date of birth»: кнопка-тригер + спливний календар.
+"""shadcn-style date field ("Date of birth"): a trigger button and a popover calendar.
 
-    self._date = DateField()                  # сьогодні, формат дд.мм.рррр
+    self._date = DateField()                  # today, dd.mm.yyyy format
     self._date.setDate(QDate.currentDate())
     self._date.date().toString("yyyy-MM-dd")
 
-Кнопка показує дату (або «Оберіть дату») і шеврон ˅. Клік відкриває картку
-календаря: стрілки ‹ › по краях, випадні списки місяця й року посередині,
-рядок днів тижня і сітка днів (сьогодні підсвічено, обраний день залитий акцентом).
-Вигляд задається в theme.qss (секція 12: QPushButton#DateField, QFrame#DateCalendar …).
+The button shows the date (or "Choose a date") and a ˅ chevron. Clicking opens the
+calendar card: ‹ › arrows on the sides, dropdowns for month and year in the middle,
+weekday labels and a day grid (today is highlighted; the selected day has an accent fill).
+Appearance is defined in theme.qss (section 12: QPushButton#DateField, QFrame#DateCalendar …).
 
-Порожнє значення (для обов'язкових дат без «сьогодні» за замовчуванням):
-    DateField(allow_empty=True)   # показує «Оберіть дату», has_value() == False
-    field.clear_value()           # повернути в порожній стан
-Порожній календар відкривається на сторінці «років тому» (метрика DATE_BIRTH_PAGE_YEARS).
+Empty value (for required dates without a default of "today"):
+    DateField(allow_empty=True)   # shows "Choose a date"; has_value() == False
+    field.clear_value()           # return to the empty state
+An empty calendar opens on the page DATE_BIRTH_PAGE_YEARS years in the past.
 
-Клавіатура в календарі: стрілки — по днях, PgUp/PgDn — по місяцях,
-Enter/Space — обрати, Esc — закрити. На полі: Space/Enter/↓ — відкрити.
+Keyboard in the calendar: arrows — move by day, PgUp/PgDn — move by month,
+Enter/Space — select, Esc — close. On the field: Space/Enter/↓ — open.
 
-Окремий запуск:  python -m src.app.ui.widgets.date_field
+Run separately:  python -m src.app.ui.widgets.date_field
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ _ISO_FORMAT = "yyyy-MM-dd"
 _ACCESSIBLE_FORMAT = "d MMMM yyyy"
 _LOCALE = QLocale(QLocale.Language.Ukrainian, QLocale.Country.Ukraine)
 _WEEK = 7
-_ROWS = 6  # фіксована кількість тижнів: картка не змінює висоту між місяцями
+_ROWS = 6  # Fixed number of weeks so the card height does not change between months.
 
 _KEY_STEPS = {
     Qt.Key.Key_Left: -1,
@@ -62,7 +62,7 @@ def _month_start(date: QDate) -> QDate:
 
 
 class _NavButton(QToolButton):
-    """Прозора кнопка ‹ / › у шапці календаря (колір шеврона = QSS color)."""
+    """Transparent ‹ / › button in the calendar header (chevron color = QSS color)."""
 
     def __init__(self, direction: str, caption: str, parent=None) -> None:
         super().__init__(parent)
@@ -81,7 +81,7 @@ class _NavButton(QToolButton):
 
 
 class _CaptionCombo(Select):
-    """Список місяця/року в шапці календаря: «прозорий» Select з меншим шевроном."""
+    """Month/year dropdown in the calendar header: a "transparent" Select with a smaller chevron."""
 
     chevron_inset = metrics.DATE_CAPTION_CHEVRON_INSET
     chevron_size = metrics.DATE_CAPTION_ICON_SIZE
@@ -90,12 +90,12 @@ class _CaptionCombo(Select):
         super().__init__(parent)
         self.setObjectName("DateCaption")
         self.setAccessibleName(caption)
-        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # клік не забирає стрілки в сітки днів
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # A click should not take arrow keys from the day grid.
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
 
 
 class _CalendarPopup(Popover):
-    """Спливна картка календаря. Створюється на кожне відкриття і видаляється при закритті."""
+    """Popover calendar card. Created on open and deleted on close."""
 
     picked = Signal(QDate)
 
@@ -105,7 +105,7 @@ class _CalendarPopup(Popover):
         self._min = field.minimumDate()
         self._max = field.maximumDate()
         self._selected = field.date()
-        self._cursor = QDate()  # клавіатурний курсор з'являється після першої стрілки
+        self._cursor = QDate()  # The keyboard cursor appears after the first arrow key.
         self._page = self._clamp_page(_month_start(self._selected if self._selected.isValid()
                                                    else self._empty_page()))
         self._days: list[QDate] = []
@@ -123,7 +123,7 @@ class _CalendarPopup(Popover):
         today = QDate.currentDate()
         return QDate(today.year() - metrics.DATE_BIRTH_PAGE_YEARS, today.month(), 1)
 
-    # --- побудова ---
+    # --- construction ---
     def _build_caption(self) -> QHBoxLayout:
         self._prev = _NavButton("left", strings.DATE_PREV_MONTH)
         self._next = _NavButton("right", strings.DATE_NEXT_MONTH)
@@ -175,7 +175,7 @@ class _CalendarPopup(Popover):
             grid.addWidget(cell, 1 + index // _WEEK, index % _WEEK)
         return grid
 
-    # --- стан ---
+    # --- state ---
     def _clamp_page(self, page: QDate) -> QDate:
         return min(max(page, _month_start(self._min)), _month_start(self._max))
 
@@ -184,7 +184,7 @@ class _CalendarPopup(Popover):
         self._render()
 
     def _render(self) -> None:
-        first = self._page.addDays(1 - self._page.dayOfWeek())  # тиждень з понеділка
+        first = self._page.addDays(1 - self._page.dayOfWeek())  # Week starts on Monday.
         today = QDate.currentDate()
         for index, cell in enumerate(self._cells):
             day = first.addDays(index)
@@ -208,7 +208,7 @@ class _CalendarPopup(Popover):
         self._render()
 
     def _cursor_start(self) -> QDate:
-        """Звідки починає курсор: обраний день, сьогодні або перше число сторінки."""
+        """Initial cursor position: selected day, today, or the first day of the page."""
         for day in (self._selected, QDate.currentDate()):
             if day.isValid() and _month_start(day) == self._page:
                 return day
@@ -219,7 +219,7 @@ class _CalendarPopup(Popover):
             self.picked.emit(day)
             self.close()
 
-    # --- події ---
+    # --- events ---
     def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt API)
         key = event.key()
         if key in _KEY_STEPS:
@@ -236,7 +236,7 @@ class _CalendarPopup(Popover):
 
 
 class DateField(QPushButton):
-    """Кнопка з датою; API сумісний із колишнім QDateEdit-варіантом."""
+    """Date button; API is compatible with the former QDateEdit version."""
 
     dateChanged = Signal(QDate)
 
@@ -245,25 +245,25 @@ class DateField(QPushButton):
         self.setObjectName("DateField")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setMinimumWidth(metrics.DATE_FIELD_MIN_WIDTH)  # дата не обрізається
+        self.setMinimumWidth(metrics.DATE_FIELD_MIN_WIDTH)  # Keep the date from being clipped.
         self._allow_empty = allow_empty
         self._format = _DISPLAY_FORMAT
         self._placeholder = strings.DATE_PLACEHOLDER
         self._min = QDate(metrics.DATE_MIN_YEAR, 1, 1)
-        # Без явної межі максимум — «сьогодні» на момент виклику (майбутніх дат немає
-        # ні в народженні, ні в сесії; працює й тоді, коли застосунок відкритий через північ)
+        # Without an explicit bound, the maximum is "today" at call time (future dates are not
+        # allowed for birth dates or sessions; this also works if the app stays open past midnight).
         self._max: QDate | None = None
         self._date = QDate() if allow_empty else QDate.currentDate()
         self._popup: _CalendarPopup | None = None
         self.clicked.connect(self._open_popup)
         self._refresh()
 
-    # --- значення ---
+    # --- values ---
     def date(self) -> QDate:
-        """Обрана дата; для порожнього поля — нульова QDate()."""
+        """Selected date; returns a null QDate() for an empty field."""
         return QDate(self._date)
 
-    def setDate(self, date: QDate) -> None:  # noqa: N802 (Qt-сумісне ім'я)
+    def setDate(self, date: QDate) -> None:  # noqa: N802 (Qt-compatible name)
         if date.isValid():
             new = min(max(date, self._min), self.maximumDate())
         elif self._allow_empty:
@@ -280,14 +280,14 @@ class DateField(QPushButton):
         return self._date.isValid()
 
     def clear_value(self) -> None:
-        """Порожній стан (для allow_empty) або «сьогодні»."""
+        """Empty state (when allow_empty) or "today"."""
         self.setDate(QDate() if self._allow_empty else QDate.currentDate())
 
     def iso(self) -> str | None:
-        """'РРРР-ММ-ДД' або None, якщо дату не обрано."""
+        """'YYYY-MM-DD', or None if no date is selected."""
         return self._date.toString(_ISO_FORMAT) if self.has_value() else None
 
-    # --- межі й відображення (імена як у QDateEdit) ---
+    # --- bounds and display (names match QDateEdit) ---
     def minimumDate(self) -> QDate:  # noqa: N802
         return QDate(self._min)
 
@@ -310,7 +310,7 @@ class DateField(QPushButton):
         self._refresh()
 
     def setSpecialValueText(self, text: str) -> None:  # noqa: N802
-        """Текст порожнього поля (наприклад, старе значення, яке не розпізнано як дату)."""
+        """Text for an empty field (e.g. an old value that could not be parsed as a date)."""
         self._placeholder = text
         self._refresh()
 
@@ -328,7 +328,7 @@ class DateField(QPushButton):
             self.setProperty(name, value)
             repolish(self)
 
-    # --- календар ---
+    # --- calendar ---
     def _open_popup(self) -> None:
         if self._popup is not None:
             return

@@ -1,10 +1,10 @@
-"""Усі тексти інтерфейсу. У віджетах рядки не пишемо, лише беремо звідси.
+"""All UI text. Do not define strings in widgets; use this module instead.
 
-Кожен розробник додає рядки ТІЛЬКИ у свою секцію (нижче), щоб не було
-merge-конфліктів. Назви: ЕКРАН_ПРИЗНАЧЕННЯ, наприклад SESSION_EXPORT_NOTE.
+Group strings by screen or feature. Use names that describe their purpose,
+for example SESSION_EXPORT_NOTE.
 """
 
-# --- Спільне (змінює лише тімлід) ---
+# --- Shared UI ---
 APP_NAME = "ClarityScribe"
 NAV_PATIENTS = "Пацієнти"
 NAV_ARCHIVE = "Архів"
@@ -17,13 +17,13 @@ CANCEL = "Скасувати"
 ERROR_GENERIC = "Сталася помилка. Спробуйте ще раз"
 PLACEHOLDER_HINT = "Екран у розробці"
 
-# Бейджі стану (значення badge з фасаду: review / approved / processing / error)
+# Status badges (badge values from the facade: review / approved / processing / error)
 BADGE_REVIEW = "Чекає на перегляд"
 BADGE_APPROVED = "Підтверджено"
 BADGE_PROCESSING = "Обробка запису…"
 BADGE_ERROR = "Помилка обробки"
 
-# --- Лідер: Пацієнти, Профіль, Додати сесію ---
+# --- Patients, Profile, Add Session ---
 PATIENTS_TITLE = "Пацієнти"
 PATIENTS_SEARCH_PLACEHOLDER = "Пошук за ім'ям"
 PATIENTS_ADD = "Додати пацієнта"
@@ -57,7 +57,7 @@ DROPZONE_DIALOG_TITLE = "Оберіть аудіофайл"
 DROPZONE_FILTER = "Аудіо"
 DROPZONE_BAD_TYPE = "Підтримуються лише файли: {types}"
 
-#Для add_session
+# For add_session
 ADD_TITLE = "Додати запис сесії"
 ADD_CRUMB = "Нова сесія"
 ADD_LANGUAGE = "Мова запису"
@@ -81,7 +81,7 @@ ADD_START_HINT = "Додайте аудіофайл, щоб запустити �
 ADD_FAILED_HINT = "Обробку перервано. Продовжте зі збереженого етапу або виберіть інший запис."
 ADD_UNFINISHED_HINT = "Обробку цієї сесії не завершено. Її можна продовжити: запис уже збережено."
 
-# --- Кобильник: Екран сесії ---
+# --- Session screen ---
 SESSION_LOADING = "Завантаження сесії…"
 SESSION_EMPTY = "Нотатка сесії порожня"
 SESSION_EMPTY_SECTION = "Немає даних"
@@ -149,7 +149,7 @@ AUDIO_TIMESTAMP = "{minutes:02d}:{seconds:02d}"
 AUDIO_TIME = "{current} / {total}"
 
 
-# --- Лаврик: Медкартка, Динаміка ---
+# --- Medical card and dynamics ---
 MEDCARD_REMOVE_SOURCE = "Прибрати джерело з цього поля"
 MEDCARD_OPEN_BLOCK = "Відкрити"
 MEDCARD_PANEL_CLOSE = "×"
@@ -272,7 +272,7 @@ DYNAMICS_SLOPE_UNITS = {
     "f0_variability_sd": "Гц",
 }
 
-# --- Вероніка: Новий пацієнт, Налаштування, Архів ---
+# --- New patient, Settings, Archive ---
 NEW_PATIENT_TITLE = "Новий пацієнт"
 NEW_PATIENT_SUBTITLE = "Усі поля основних контактів обов'язкові. Екстрений контакт можна не заповнювати."
 NEW_PATIENT_CARD_MAIN = "Основні контакти"
@@ -319,7 +319,7 @@ ARCHIVE_EMPTY = "Пацієнтів не знайдено"
 SOURCE_REMOVE_HINT = "Права кнопка миші — видалити джерело"
 
 SOURCE_REMOVE = "Видалити"
-# Налаштування застосунку
+# Application settings
 SETTINGS_TITLE = "Налаштування застосунку"
 
 SETTINGS_CARD_AUDIO = "Аудіо та канали"
@@ -375,7 +375,7 @@ SETTINGS_IMPORT_CONFIRM_TITLE = "Замінити всі дані?"
 SETTINGS_IMPORT_CONFIRM_LEAD = "Дані з цього архіву повністю замінять поточних пацієнтів, сесії та аудіо."
 SETTINGS_IMPORT_FILE_META_FMT = "{size} · створено {date}"
 SETTINGS_IMPORT_FILE_COUNTS_FMT = "Пацієнтів: {patients} · сесій: {sessions}"
-# (гліф, текст): remove — що зникне, check — що збережеться
+# (glyph, text): remove — what will be removed, check — what will be kept
 SETTINGS_IMPORT_POINTS = (
     ("remove", "Поточні пацієнти, сесії й аудіо зникнуть із застосунку"),
     ("check", "Їхню копію буде збережено в теці .pre-import у каталозі даних"),
@@ -438,7 +438,7 @@ PDF_TREND_NAME = "Динаміка_{name}.pdf"
 PDF_TREND_SUMMARY = "Підсумок динаміки"
 PDF_SESSION_METRICS = "Показники за сесіями"
 
-# --- Спільне: валідація форм, вибір зі списком, меню дій рядка ---
+# --- Shared: form validation, dropdown selection, row action menu ---
 VALIDATION_REQUIRED = "Обов'язкове поле"
 VALIDATION_MIN_LEN = "Не менше {min} символів"
 VALIDATION_MAX_LEN = "Не більше {max} символів"
@@ -462,7 +462,7 @@ FILEINFO_SEPARATOR = " · "
 FILEINFO_SIZE_MB = "{value:.1f} МБ"
 FILEINFO_SIZE_KB = "{value:.0f} КБ"
 
-# --- Новий пацієнт, профіль, медкартка (валідація) ---
+# --- New Patient, Profile, Medical Card (validation) ---
 VALIDATION_DATE = "Оберіть дату в календарі"
 VALIDATION_CONSENT = "Потрібна згода пацієнта"
 VALIDATION_BIRTH_FORMAT = "Формат дати: дд.мм.рррр, не пізніше сьогодні"
@@ -491,7 +491,7 @@ DYNAMICS_EXPAND = "Показати всі сесії"
 TREND_HISTORY_CLOSE = "Закрити"
 MEDCARD_EDIT = "Редагувати"
 
-# --- Вхід за паролем ---
+# --- Password login ---
 AUTH_CREATE_TITLE = "Створіть пароль"
 AUTH_CREATE_SUBTITLE = ("Пароль захищає вхід до застосунку з даними пацієнтів. Його не можна "
                         "переглянути, але можна скинути за ключем відновлення.")
@@ -535,7 +535,7 @@ AUTH_KEY_SAVE_FAILED = "Не вдалося зберегти файл"
 AUTH_KEY_CONFIRM = "Я зберіг(-ла) ключ відновлення"
 AUTH_KEY_CONTINUE = "Продовжити"
 
-# --- Гра «Кіт» на мапі Львова ---
+# --- "Cat" game on the Lviv map ---
 GAME_FIELD_A11Y = "Ігрове поле: закривайте клітинки, щоб кіт не втік за межу міста"
 GAME_MOVES_LABEL = "Ходи"
 GAME_RECORD_LABEL = "Рекорд"
@@ -544,7 +544,7 @@ GAME_NEW = "Нова гра"
 GAME_PLAY_AGAIN = "Грати ще"
 GAME_WON_TITLE = "Кота оточено!"
 GAME_WON_TEXT = "Вам знадобилося {count} {moves}."
-GAME_MOVE_FORMS = ("хід", "ходи", "ходів")  # 1 хід, 2–4 ходи, 5+ ходів
+GAME_MOVE_FORMS = ("хід", "ходи", "ходів")  # Ukrainian forms for 1 move, 2–4 moves, and 5+ moves
 GAME_LOST_TITLE = "Кіт вибіг за межі Львова"
 GAME_LOST_TEXT = "Закривайте клітинки на його шляху раніше."
 GAME_TOO_SMALL = "Вікно замале для гри. Обробка триває, прогрес праворуч."

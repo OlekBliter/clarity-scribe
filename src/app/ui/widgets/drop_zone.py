@@ -1,15 +1,15 @@
-"""Зона вибору файла: перетягування або кнопка «Додати файл».
+"""File selection area: drag and drop or the "Add file" button.
 
-Сигнали:
-    file_selected(path)   файл обрано (шлях до файла)
-    file_cleared()        лікар натиснув «Видалити»
+Signals:
+    file_selected(path)   a file was selected (file path)
+    file_cleared()        the doctor clicked "Delete"
 
-Зона підсвічується лише коли над нею тягнуть файл. Коли файл додано, вона
-стає компактною карткою (ім'я, мета-рядок, «Видалити»); другий файл додати не
-можна (ні перетягуванням, ні кнопкою): спершу «Видалити».
-    file_rejected(text)   файл не підходить (текст для Toast)
+The area is highlighted only while a file is dragged over it. After a file is added,
+it becomes a compact card (name, metadata line, "Delete"); another file cannot be
+added by either drag and drop or button until the current one is deleted.
+    file_rejected(text)   the file is invalid (text for Toast)
 
-Окремий запуск для перегляду:  python -m src.app.ui.widgets.drop_zone
+Run separately to preview:  python -m src.app.ui.widgets.drop_zone
 """
 from __future__ import annotations
 
@@ -34,13 +34,13 @@ class DropZone(QFrame):
         self.setAcceptDrops(True)
         self._extensions = tuple(e.lower() for e in extensions)
         self._path: str | None = None
-        self._match_height = 0  # вирівнювання за висотою сусідньої картки
+        self._match_height = 0  # Match the height of the adjacent card.
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*(metrics.CARD_PADDING,) * 4)
         layout.setSpacing(metrics.SPACING)
 
-        # Порожній стан: велика пунктирна зона з підказкою й кнопкою (по центру)
+        # Empty state: a large dashed area with a centered hint and button.
         layout.addStretch(1)
         self._title = QLabel(strings.DROPZONE_TITLE)
         self._title.setObjectName("CardTitle")
@@ -54,7 +54,7 @@ class DropZone(QFrame):
         layout.addWidget(self._hint)
         layout.addWidget(self._pick, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        # Стан «файл додано»: компактна картка «ім'я + розмір · тривалість · мова | Видалити»
+        # File-added state: compact card with "name + size · duration · language | Delete".
         self._file_row = QWidget()
         row = QHBoxLayout(self._file_row)
         row.setContentsMargins(0, 0, 0, 0)
@@ -75,7 +75,7 @@ class DropZone(QFrame):
         layout.addStretch(1)
         self._show_empty_state()
 
-    # ---- публічне API ----
+    # ---- public API ----
     @property
     def path(self) -> str | None:
         return self._path
@@ -88,11 +88,11 @@ class DropZone(QFrame):
         self.file_cleared.emit()
 
     def set_meta(self, text: str) -> None:
-        """Другий рядок картки файла (розмір, тривалість, мова); задає екран."""
+        """Set the file card's second line (size, duration, language); called by the screen."""
         self._file_meta.setText(text)
 
     def match_height(self, height: int) -> None:
-        """Мінімальна висота зони (напр. як у картки «Обробка запису» поруч); 0 = вимкнено."""
+        """Set the area's minimum height (e.g. to match the adjacent processing card); 0 disables it."""
         self._match_height = height
         self._apply_min_height()
 
@@ -122,7 +122,7 @@ class DropZone(QFrame):
         self._file_row.show()
         self._set_filled(True)
 
-    # ---- вибір файла ----
+    # ---- file selection ----
     def _choose_file(self) -> None:
         masks = " ".join(f"*{ext}" for ext in self._extensions)
         path, _ = QFileDialog.getOpenFileName(

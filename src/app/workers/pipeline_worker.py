@@ -1,15 +1,15 @@
-"""Запуск process_session у фоновому потоці з сигналами прогресу.
+"""Run process_session in a background thread and emit progress signals.
 
-process_session синхронний і довгий, тож без потоку вікно зависне.
+process_session is synchronous and takes a while, so the window would freeze without a thread.
 
     worker = PipelineWorker(self.facade, session_id, parent=self)
     worker.progress.connect(self._on_progress)    # (step, state)
     worker.succeeded.connect(self._on_done)
-    worker.failed.connect(self._on_failed)        # FacadeError з готовим текстом
+    worker.failed.connect(self._on_failed)        # FacadeError with a ready-to-display message
     worker.start()
 
-Тримайте посилання на worker (self._worker = worker), поки він працює.
-Сигнали приходять у головний потік, з ними можна безпечно чіпати віджети.
+Keep a reference to the worker (self._worker = worker) while it runs.
+Signals arrive in the main thread, where it is safe to access widgets.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 class PipelineWorker(QThread):
     progress = Signal(str, str)   # (step, state): state = "running" | "done"
     succeeded = Signal()
-    failed = Signal(object)       # виняток (зазвичай FacadeError)
+    failed = Signal(object)       # Exception (usually FacadeError)
 
     def __init__(self, facade, session_id: str, parent=None) -> None:
         super().__init__(parent)
@@ -33,11 +33,11 @@ class PipelineWorker(QThread):
     def run(self) -> None:
         try:
             self._facade.process_session(self._session_id, on_progress=self._on_progress)
-        except Exception as exc:  # межа потоку: помилка не має зникнути мовчки
+        except Exception as exc:  # Thread boundary: errors must not disappear silently.
             log.warning("process_session failed: %s", type(exc).__name__)
             self.failed.emit(exc)
         else:
             self.succeeded.emit()
 
     def _on_progress(self, step: str, state: str) -> None:
-        self.progress.emit(step, state)  # викликається з потоку воркера
+        self.progress.emit(step, state)  # Called from the worker thread.

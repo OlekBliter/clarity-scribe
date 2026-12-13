@@ -1,4 +1,4 @@
-"""Навігація між екранами. Екрани не відкривають один одного напряму."""
+"""Navigation between screens. Screens do not open one another directly."""
 from __future__ import annotations
 
 from enum import Enum
@@ -39,11 +39,11 @@ class Router(QObject):
         return self._screens.get(route)
 
     def register(self, route: Route, factory: Callable[[], QWidget]) -> None:
-        """Екран створюється лениво, при першому відкритті."""
+        """Create the screen lazily, on first access."""
         self._factories[route] = factory
 
     def go(self, route: Route, **params) -> None:
-        """Відкрити екран; params передаються в screen.on_open(**params)."""
+        """Open a screen; params are passed to screen.on_open(**params)."""
         params = self.resolve_params(route, params)
         if params is None:
             return
@@ -51,7 +51,7 @@ class Router(QObject):
         self._show(route, params)
 
     def go_root(self, route: Route) -> None:
-        """Перехід з бічного меню: історію скидаємо."""
+        """Sidebar navigation resets the history."""
         self._history.clear()
         self.go(route)
 

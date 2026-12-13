@@ -1,12 +1,12 @@
-"""Налаштування застосунку.
+"""Application settings.
 
-Фасад (методи, які використовує цей екран):
-  get_settings()                                     поточні значення, шляхи, чи є ключ
+Facade methods used by this screen:
+  get_settings()                                     current values, paths, and whether a key is saved
   save_settings(channels_swapped, language, llm_provider, api_key, show_game)
-  test_llm_connection(provider, api_key)             у фоні, ~10 с
-  export_data(dest_path) / import_data(src_path)     резервна копія БД + аудіо, у фоні
+  test_llm_connection(provider, api_key)             runs in the background, ~10 s
+  export_data(dest_path) / import_data(src_path)     database + audio backup, runs in the background
 
-Параметри відкриття: див. on_open у README_UI.md (розділ "Маршрути").
+Opening parameters: see on_open in README_UI.md ("Routes" section).
 """
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class SettingsScreen(BaseScreen):
         root.setContentsMargins(*(metrics.CONTENT_MARGIN,) * 4)
         root.setSpacing(metrics.SPACING)
 
-        # Заголовок поза прокруткою (за зразком screens/patients/screen.py)
+        # Keep the header outside the scroll area (as in screens/patients/screen.py).
         header = QHBoxLayout()
         title = QLabel(strings.SETTINGS_TITLE)
         title.setObjectName("ScreenTitle")
@@ -330,7 +330,7 @@ class SettingsScreen(BaseScreen):
         self._default_error(exc)
 
     def _on_reset(self) -> None:
-        """Повертає форму до стандартних значень; у фасаді змінюється після «Зберегти»."""
+        """Reset the form to default values; the facade changes only after "Save"."""
         self._channels_swapped = False
         self._show_game_checkbox.setChecked(True)
         self._update_channel_badges()
@@ -341,7 +341,7 @@ class SettingsScreen(BaseScreen):
 
     def _on_save(self) -> None:
         self._save_btn.setEnabled(False)
-        key = self._api_key_input.text().strip() or None  # порожній ключ = не змінювати
+        key = self._api_key_input.text().strip() or None  # An empty key means "leave unchanged".
         self.call(self.facade.save_settings, self._channels_swapped, "uk",
                   self._current_provider(), key, self._show_game_checkbox.isChecked(),
                   on_success=self._on_saved, on_error=self._on_save_error)
@@ -349,7 +349,7 @@ class SettingsScreen(BaseScreen):
     def _on_saved(self, _result) -> None:
         self._save_btn.setEnabled(True)
         self.window().toast.show_message(strings.SETTINGS_SAVED)
-        self.on_open()  # перечитати: оновить «ключ збережено» і шляхи
+        self.on_open()  # Reload to refresh the saved-key indicator and paths.
 
     def _on_save_error(self, exc: BaseException) -> None:
         self._save_btn.setEnabled(True)
@@ -358,7 +358,7 @@ class SettingsScreen(BaseScreen):
     # ------------------------------------------------------------------ backup
 
     def _set_backup_busy(self, busy: bool, button=None) -> None:
-        """Вимикає обидві кнопки на час операції; на натиснутій пише «Зачекайте…»."""
+        """Disable both buttons during the operation; show "Please wait..." on the active one."""
         self._export_btn.setEnabled(not busy)
         self._import_btn.setEnabled(not busy)
         self._export_btn.setText(strings.SETTINGS_EXPORT)
@@ -390,7 +390,7 @@ class SettingsScreen(BaseScreen):
             self, strings.SETTINGS_IMPORT_DIALOG, str(Path.home()), strings.SETTINGS_BACKUP_FILTER)
         if not path:
             return
-        # Спершу перевіряємо файл: чужий ZIP відхиляється ще до питання про заміну даних.
+        # Validate the file first so an unrelated ZIP is rejected before asking to replace data.
         self._set_backup_busy(True, self._import_btn)
         self.call(self.facade.inspect_backup, path,
                   on_success=lambda info: self._confirm_import(path, info),
@@ -407,7 +407,7 @@ class SettingsScreen(BaseScreen):
     def _on_imported(self, result: dict) -> None:
         self._set_backup_busy(False)
         self.window().toast.show_message(strings.SETTINGS_IMPORT_DONE_FMT.format(**result))
-        self.router.go_root(Route.PATIENTS)  # скидає історію: екрани перечитають нові дані
+        self.router.go_root(Route.PATIENTS)  # Clear history so screens reload the new data.
 
     def _on_backup_error(self, exc: BaseException) -> None:
         self._set_backup_busy(False)

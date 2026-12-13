@@ -1,9 +1,9 @@
-"""Розміри, відступи, інтервали. Магічних чисел у віджетах бути не повинно.
+"""Sizes, padding, and spacing. Widgets should not contain magic numbers.
 
-Свої константи додавайте у свою секцію (див. коментарі), щоб не було конфліктів.
+Group constants by feature to keep related layout metrics together.
 """
 
-# --- Спільне (змінює лише тімлід) ---
+# --- Shared UI ---
 WINDOW_MIN_WIDTH = 1024
 WINDOW_MIN_HEIGHT = 640
 SIDEBAR_WIDTH = 240
@@ -19,7 +19,7 @@ SEARCH_MAX_WIDTH = 360
 TOAST_MS = 4000
 TOAST_BOTTOM_OFFSET = 40
 
-# --- Лідер ---
+# --- Patient forms and shared controls ---
 NAME_MIN_LEN = 3
 NAME_MAX_LEN = 100
 OTHER_MIN_LEN = 2
@@ -31,26 +31,26 @@ DATE_POPUP_PADDING = 12
 DATE_POPUP_SPACING = 10
 DATE_CAPTION_SPACING = 4
 DATE_CAPTION_ICON_SIZE = 8
-DATE_CAPTION_CHEVRON_INSET = 11  # центр шеврона списку місяця/року від правого краю
+DATE_CAPTION_CHEVRON_INSET = 11  # center of the month/year list chevron from the right edge
 DATE_NAV_SIZE = 30
 DATE_CELL_SIZE = 34
 DATE_CELL_SPACING = 2
-# Спливні картки (popover.py): календар дати й списки Select
+# Popover cards (popover.py): date calendar and Select lists
 POPOVER_GAP = 4
-POPOVER_SHADOW = 16             # прозорий запас навколо картки під тінь
+POPOVER_SHADOW = 16             # transparent space around the card for its shadow
 POPOVER_SHADOW_BLUR = 24
 POPOVER_SHADOW_OFFSET = 4
-POPOVER_FADE_MS = 120           # тривалість плавної появи
-ICON_STROKE = 1.6               # товщина намальованих шевронів і галочок
+POPOVER_FADE_MS = 120           # fade-in duration
+ICON_STROKE = 1.6               # stroke width for drawn chevrons and checkmarks
 CHEVRON_SIZE = 10
-CHEVRON_INSET = 20              # центр шеврона ˅ від правого краю поля (QSS дає padding-right)
-SELECT_PADDING = 4              # відступ пунктів від краю картки
+CHEVRON_INSET = 20              # center of the ˅ chevron from the field's right edge (QSS sets padding-right)
+SELECT_PADDING = 4              # item inset from the card edge
 SELECT_BORDER = 1
 SELECT_ITEM_HEIGHT = 32
-SELECT_ITEM_PADDING = 10        # лівий відступ тексту пункту (як у QSS)
-SELECT_CHECK_ROOM = 32          # місце праворуч під галочку
-SELECT_CHECK_INSET = 14         # центр галочки від правого краю рядка
-SELECT_CHECK_SIZE = 9            # ширина галочки
+SELECT_ITEM_PADDING = 10        # left inset for item text (as in QSS)
+SELECT_CHECK_ROOM = 32          # space on the right for the checkmark
+SELECT_CHECK_INSET = 14         # center of the checkmark from the row's right edge
+SELECT_CHECK_SIZE = 9            # checkmark width
 SELECT_SCROLLBAR_ROOM = 12
 ROW_MENU_SIZE = 36
 ADD_FORM_MIN_WIDTH = 600
@@ -62,18 +62,18 @@ CHECKBOX_MIN_HEIGHT = 32
 MEDCARD_TEXT_MAX_LEN = 2000
 STAGES_PANEL_WIDTH = 400
 
-# --- Гра «Кіт» на мапі Львова ---
+# --- "Cat" game on the Lviv map ---
 GAME_SIDE_WIDTH_WIDE = 360
 GAME_SIDE_WIDTH_NARROW = 240
 GAME_FIELD_MIN_WIDTH = 300
 
-# --- Кобильник ---
-SESSION_MARGIN = CONTENT_MARGIN  # як у медкартки
+# --- Session screen ---
+SESSION_MARGIN = CONTENT_MARGIN  # same as the medical card
 SESSION_COMPACT_WIDTH = 980
 SESSION_NARROW_WIDTH = 600
 SESSION_COMPACT_MARGIN = 16
 SESSION_COLUMN_MIN_WIDTH = 300
-SESSION_PLAYER_HEIGHT = 40  # = AUDIO_PLAY_SIZE: рядок керування без «стрибків»
+SESSION_PLAYER_HEIGHT = 40  # = AUDIO_PLAY_SIZE: control row without "jumps"
 SESSION_WAVE_HEIGHT = 64
 SESSION_TRANSCRIPT_MIN_HEIGHT = 120
 SESSION_SKELETON_HEIGHT = 48
@@ -98,7 +98,7 @@ AUDIO_CHIP_HEIGHT = 28
 AUDIO_CHIP_WIDTH = 72
 AUDIO_CHEVRON_INSET = 14
 AUDIO_CHEVRON_HALF = 3.5
-AUDIO_COMPACT_WIDTH = 350  # вужче: ховаємо повзунок гучності
+AUDIO_COMPACT_WIDTH = 350  # narrower: hide the volume slider
 AUDIO_GLYPH_GRID = 40.0
 AUDIO_VOLUME_MAX = 100
 AUDIO_VOLUME_INITIAL = 70
@@ -107,7 +107,7 @@ TRANSCRIPT_MARGINS = (0, 0, 0, 0)
 TRANSCRIPT_SCROLL_MS = 180
 
 
-# --- Лаврик ---
+# --- Medical card and dynamics ---
 MEDCARD_PREVIEW_LINES = 3
 MEDCARD_PREVIEW_SOURCES = 2
 MEDCARD_PANEL_EDITOR_HEIGHT = 130
@@ -133,12 +133,12 @@ SPARKLINE_HOVER_RADIUS = 6.0
 SPARKLINE_GRID_WIDTH = 1.0
 SPARKLINE_BUBBLE_GAP = 12
 
-# --- Вероніка ---
+# --- Patient profile ---
 PROFILE_SKELETON_COUNT = 3
 PROFILE_SKELETON_WIDTH = 560
 PROFILE_SKELETON_HEIGHT = 68
 
-# --- Костя ---
+# --- Backup ---
 BACKUP_ROW_PADDING = 14
 BACKUP_ROW_SPACING = 14
 BACKUP_NOTE_PADDING = 12
@@ -155,11 +155,11 @@ IMPORT_FILE_NAME_WIDTH = 340
 IMPORT_SHADOW_BLUR = 48
 IMPORT_SHADOW_OFFSET = 12
 
-# --- Вхід за паролем ---
+# --- Password login ---
 AUTH_DIALOG_WIDTH = 460
 AUTH_DIALOG_PADDING = 32
-AUTH_MIN_PASSWORD_LEN = 8    # правило перевіряє й фасад; тут лише для підказки в формі
+AUTH_MIN_PASSWORD_LEN = 8    # the facade also enforces this; here it only guides the form
 AUTH_MAX_PASSWORD_LEN = 128
-AUTH_BUTTON_GAP = 8  # додатковий проміжок між кнопками у вікні входу
+AUTH_BUTTON_GAP = 8  # extra space between buttons in the login window
 AUTH_FLASH_MS = 1800
 AUTH_LOADING_HEIGHT = 80

@@ -1,16 +1,16 @@
-"""Поле форми з підписом і помилкою під ним + вибір зі списку з варіантом «Інше».
+"""Form field with a label and error below it, plus a dropdown with an "Other" option.
 
-Єдиний спосіб показати помилку валідації в застосунку:
+The app's standard way to show a validation error:
 
     field = FormField(strings.LABEL, QLineEdit(), error_fn, required=True)
-    field.changed.connect(self._refresh)       # значення змінилось
-    field.error()                              # текст помилки або None (без показу)
-    field.show_error(True)                     # показати/сховати помилку
+    field.changed.connect(self._refresh)       # value changed
+    field.error()                              # error text or None (does not display it)
+    field.show_error(True)                     # show/hide the error
 
-error_fn() -> str | None повертає текст помилки (див. validation.py).
-Помилка показується лише після того, як лікар «торкнувся» поля
-(вийшов із нього або змінив значення), тож порожня форма не червона.
-Підсвітку (червона рамка) задає QSS: *[invalid="true"].
+error_fn() -> str | None returns the error text (see validation.py).
+The error appears only after the doctor has interacted with the field
+(left it or changed its value), so an empty form is not red.
+QSS controls the highlight (red border): *[invalid="true"].
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from src.app.ui.widgets.select import Select
 
 
 class ChoiceWithOther(QWidget):
-    """Список варіантів + «Інше»: для «Інше» з'являється поле для власного тексту."""
+    """Option list with "Other", which reveals a field for custom text."""
 
     changed = Signal()
     touched = Signal()
@@ -41,7 +41,7 @@ class ChoiceWithOther(QWidget):
         self._combo.setCurrentIndex(-1)
         self._other = QLineEdit()
         self._other.setPlaceholderText(other_placeholder)
-        self._other.setMaxLength(metrics.OTHER_MAX_LEN * 2)  # запас під зайві пробіли
+        self._other.setMaxLength(metrics.OTHER_MAX_LEN * 2)  # Leave room for extra spaces.
         self._other.hide()
 
         layout = QVBoxLayout(self)
@@ -68,7 +68,7 @@ class ChoiceWithOther(QWidget):
         return self._is_other() and not self._other.text().strip()
 
     def value(self) -> str | None:
-        """Обране значення (власний текст для «Інше») або None."""
+        """Selected value (custom text for "Other"), or None."""
         if self._combo.currentIndex() < 0:
             return None
         if self._is_other():
@@ -76,7 +76,7 @@ class ChoiceWithOther(QWidget):
         return self._combo.currentText()
 
     def error(self) -> str | None:
-        """Помилка обраного значення; порожній вибір — це VALIDATION_CHOOSE."""
+        """Error for the selected value; an empty selection returns VALIDATION_CHOOSE."""
         if self._combo.currentIndex() < 0:
             return strings.VALIDATION_CHOOSE
         if self._is_other():
@@ -113,7 +113,7 @@ class FormField(QWidget):
         layout.addWidget(widget)
         self._error_label = QLabel()
         self._error_label.setObjectName("ErrorText")
-        # без setWordWrap: переносний QLabel у QScrollArea збиває висоту карток (стискає поля)
+        # Without setWordWrap, a wrapping QLabel in QScrollArea changes card height and compresses fields.
         self._error_label.hide()
         layout.addWidget(self._error_label)
 
@@ -146,7 +146,7 @@ class FormField(QWidget):
         self.refresh()
 
     def refresh(self) -> None:
-        """Перемальовує помилку, якщо поля вже торкались."""
+        """Refresh the error if the field has already been touched."""
         self.show_error(self._touched)
 
     def show_error(self, visible: bool) -> None:
@@ -161,6 +161,6 @@ class FormField(QWidget):
             repolish(self.widget)
 
     def reset(self) -> None:
-        """Прибирає «торкнуте» і помилку (виклик після очищення значення)."""
+        """Clear the touched state and error (call after clearing the value)."""
         self._touched = False
         self.show_error(False)

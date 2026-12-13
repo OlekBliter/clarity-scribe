@@ -1,7 +1,7 @@
-"""Галерея стилів для розробки: усі елементи теми на одному екрані, без фасаду.
+"""Style gallery for development: all theme elements on one screen, without the facade.
 
-Запуск:  python -m src.app.ui.gallery
-F5 перечитує theme.qss з диска, тож стилі правляться без перезапуску.
+Run:  python -m src.app.ui.gallery
+F5 reloads theme.qss from disk, so styles can be edited without restarting.
 """
 from __future__ import annotations
 

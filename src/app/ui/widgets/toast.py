@@ -1,4 +1,4 @@
-"""Спливаюче повідомлення знизу вікна. Створюється один раз у MainWindow."""
+"""Toast notification at the bottom of the window. Created once in MainWindow."""
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer

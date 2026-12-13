@@ -1,6 +1,6 @@
-"""Валідація полів форм. Без Qt, тож логіка перевіряється звичайним Python.
+"""Form field validation. No Qt dependency, so plain Python can test the logic.
 
-Кожна validate_* повертає текст помилки або None, якщо значення коректне.
+Each validate_* function returns an error message or None if the value is valid.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ _EMAIL_RE = re.compile(
 
 
 def collapse_spaces(text: str) -> str:
-    """Обрізає краї та замінює послідовності пробілів одним пробілом."""
+    """Strip surrounding whitespace and replace each run of spaces with one space."""
     return " ".join(text.split())
 
 
@@ -33,17 +33,17 @@ def _validate_length(text: str, min_len: int, max_len: int) -> str | None:
 
 
 def validate_name(text: str) -> str | None:
-    """Прізвище та ім'я: за кількістю символів (після стискання пробілів)."""
+    """Validate surname and given name by character count (after collapsing spaces)."""
     return _validate_length(text, metrics.NAME_MIN_LEN, metrics.NAME_MAX_LEN)
 
 
 def validate_other(text: str) -> str | None:
-    """Власний варіант зі списку («Інше»): коротший ліміт, ніж для імені."""
+    """Validate a custom list option ("Other"): shorter limit than for a name."""
     return _validate_length(text, metrics.OTHER_MIN_LEN, metrics.OTHER_MAX_LEN)
 
 
 def normalize_phone(text: str) -> str | None:
-    """'+380671234567' -> '+380 67 123 45 67'; None, якщо номер некоректний."""
+    """Format '+380671234567' as '+380 67 123 45 67'; None if the number is invalid."""
     digits = _PHONE_NOISE.sub("", text)
     if not _PHONE_RE.match(digits):
         return None

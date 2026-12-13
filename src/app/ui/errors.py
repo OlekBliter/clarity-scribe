@@ -1,4 +1,4 @@
-"""Показ помилок лікарю. FacadeError.text вже зрозумілий, не переписуємо."""
+"""Display errors to the doctor. FacadeError.text is already user-friendly; do not rewrite it."""
 from __future__ import annotations
 
 import logging

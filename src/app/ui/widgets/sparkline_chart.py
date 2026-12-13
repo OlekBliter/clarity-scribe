@@ -1,4 +1,4 @@
-"""Графік значень за сесіями з числовою шкалою та підказками."""
+"""Chart of values by session, with a numeric scale and tooltips."""
 from __future__ import annotations
 
 from math import ceil, floor, isfinite, log10
@@ -11,7 +11,7 @@ from src.app.ui import metrics, strings
 
 
 class SparklineChart(QWidget):
-    """Лінійний графік. Колір точок і лінії задає QSS-властивість lineColor."""
+    """Line chart. The QSS property lineColor sets the color of points and lines."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -62,12 +62,12 @@ class SparklineChart(QWidget):
         x_values: list[float] | None = None,
         y_range: tuple[float, float] | None = None, unit: str = "",
     ) -> None:
-        """Задає точки. X за замовчуванням рівновіддалені.
+        """Set chart points. X coordinates are evenly spaced by default.
 
-        x_values задає числові координати сесій у строго зростаючому порядку.
-        y_range фіксує шкалу; інакше вона охоплює нуль і всі значення.
-        unit відображається над шкалою та в підказках.
-        Невалідні дані відхиляються до зміни стану графіка.
+        x_values sets numeric session coordinates in strictly increasing order.
+        y_range fixes the scale; otherwise, it covers zero and all values.
+        unit is shown above the scale and in tooltips.
+        Invalid data is rejected before the chart state changes.
         """
         xs = list(range(len(values))) if x_values is None else list(x_values)
         if len(values) != len(labels) or len(values) != len(xs):
@@ -185,7 +185,7 @@ class SparklineChart(QWidget):
         for point, label in zip(points, self._labels):
             width = fm.horizontalAdvance(label)
             label_rect = QRectF(point.x() - width / 2, rect.bottom() + gap, width, fm.height())
-            # При щільному наборі сесій повний номер лишається в підказці.
+            # With densely spaced sessions, the full number remains in the tooltip.
             if label_rect.left() >= last_right + gap:
                 painter.drawText(label_rect, Qt.AlignmentFlag.AlignCenter, label)
                 last_right = label_rect.right()

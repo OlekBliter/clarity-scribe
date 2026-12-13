@@ -1,4 +1,4 @@
-"""Метадані аудіофайла для показу лікарю. Без Qt, тож перевіряється звичайним Python."""
+"""Audio file metadata for display to the doctor. No Qt dependency, so plain Python can test it."""
 from __future__ import annotations
 
 import os
@@ -11,7 +11,7 @@ _SECONDS_IN_HOUR = 3600
 
 
 def wav_duration_seconds(path: str) -> float | None:
-    """Тривалість .wav у секундах; None, якщо файл не читається як wav."""
+    """Duration of the .wav file in seconds; None if it cannot be read as WAV."""
     try:
         with wave.open(path, "rb") as audio:
             rate = audio.getframerate()
@@ -21,7 +21,7 @@ def wav_duration_seconds(path: str) -> float | None:
 
 
 def wav_channels(path: str) -> int | None:
-    """Кількість каналів .wav; None, якщо файл не читається як wav."""
+    """Number of channels in the .wav file; None if it cannot be read as WAV."""
     try:
         with wave.open(path, "rb") as audio:
             return audio.getnchannels()

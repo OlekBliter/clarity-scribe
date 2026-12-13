@@ -1,10 +1,10 @@
-"""Сторінка «Збережіть ключ відновлення»: ключ показується один раз.
+"""Recovery key page: save your key; it is shown only once.
 
     page = RecoveryKeyPage()
-    page.set_key("ABCD-...")      # показати новий ключ, скинути галочку
-    page.confirmed.connect(...)   # лікар підтвердив, що зберіг ключ
+    page.set_key("ABCD-...")      # Show a new key and clear the checkbox.
+    page.confirmed.connect(...)   # The doctor confirmed that the key was saved.
 
-«Продовжити» активна лише після галочки «Я зберіг(-ла) ключ».
+"Continue" is enabled only after checking "I have saved the key".
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from src.app.ui.widgets.buttons import outline_button, primary_button
 
 class RecoveryKeyPage(QWidget):
     confirmed = Signal()
-    resized = Signal()  # змінилась висота сторінки (показали/сховали помилку)
+    resized = Signal()  # Page height changed (an error appeared or disappeared).
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -82,7 +82,7 @@ class RecoveryKeyPage(QWidget):
         self._save_btn.setText(strings.AUTH_KEY_SAVE)
 
     def clear_key(self) -> None:
-        """Прибрати ключ з пам'яті віджета після підтвердження."""
+        """Remove the key from the widget's memory after confirmation."""
         self._key = ""
         self._key_label.clear()
 

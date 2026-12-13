@@ -1,6 +1,6 @@
-"""Логіка гри без Qt: клітинки, сусіди, закриті клітинки, хід кота (BFS).
+"""Game logic without Qt: cells, neighbors, blocked cells, cat movement (BFS).
 
-Модуль не імпортує Qt, щоб його можна було перевіряти окремо від інтерфейсу.
+This module does not import Qt, so it can be tested independently of the UI.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 Key = tuple[int, int]
 """Осьові координати клітинки (q, r)."""
 
-# Шість напрямків сусідів в осьових координатах.
+# Six neighbor directions in axial coordinates.
 DIRECTIONS: tuple[Key, ...] = ((1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1))
 
 START: Key = (0, 0)
@@ -27,17 +27,17 @@ MAP_PATH = Path(__file__).with_name("lviv_map.json")
 
 
 class Outcome(Enum):
-    """Результат ходу гравця."""
+    """Result of the player's move."""
 
-    IGNORED = "ignored"  # клік не змінив поле (клітинка закрита, зайнята котом або гра скінчилась)
-    CAT_MOVED = "cat_moved"  # кіт зробив крок, гра триває
-    WON = "won"  # у кота немає шляху до краю
-    ESCAPED = "escaped"  # кіт ступив на крайню клітинку
+    IGNORED = "ignored"  # Click did not change the board (blocked cell, cat's cell, or game over).
+    CAT_MOVED = "cat_moved"  # The cat moved; the game continues.
+    WON = "won"  # The cat has no path to the edge.
+    ESCAPED = "escaped"  # The cat reached an edge cell.
 
 
 @dataclass(frozen=True)
 class Cell:
-    """Клітинка поля: осьові координати й центр у пікселях поля 720×520."""
+    """Board cell: axial coordinates and center in the 720×520 board's pixel coordinates."""
 
     q: int
     r: int
@@ -50,19 +50,19 @@ class Cell:
 
 
 def hex_distance(a: Key, b: Key) -> int:
-    """Кількість кроків між двома клітинками на нескінченній гексагональній сітці."""
+    """Number of steps between two cells on an infinite hexagonal grid."""
     dq, dr = a[0] - b[0], a[1] - b[1]
     return (abs(dq) + abs(dr) + abs(dq + dr)) // 2
 
 
 class Board:
-    """Стан однієї партії: клітинки, закриті клітинки, позиція кота, лічильник ходів."""
+    """State of one game: cells, blocked cells, cat position, and move counter."""
 
     def __init__(self, cells: list[Cell], rng: random.Random | None = None) -> None:
-        """Створити поле з готового списку клітинок (див. ``from_json``).
+        """Create a board from a prepared list of cells (see ``from_json``).
 
-        Поле одразу готове до гри, але без закритих клітинок: для звичайної
-        партії викличте ``new_game()``.
+        The board is ready to play but has no blocked cells. For a regular
+        game, call ``new_game()``.
         """
         self.cells: dict[Key, Cell] = {cell.key: cell for cell in cells}
         if START not in self.cells:
@@ -80,28 +80,28 @@ class Board:
 
     @classmethod
     def from_json(cls, path: Path = MAP_PATH, rng: random.Random | None = None) -> Board:
-        """Завантажити клітинки з lviv_map.json (поле ``cells``: [q, r, x, y])."""
+        """Load cells from lviv_map.json (the ``cells`` field: [q, r, x, y])."""
         data = json.loads(Path(path).read_text("utf-8"))
         cells = [Cell(int(q), int(r), float(x), float(y)) for q, r, x, y in data["cells"]]
         return cls(cells, rng)
 
     def neighbors(self, key: Key) -> list[Key]:
-        """Сусіди клітинки, що існують на полі (до шести)."""
+        """Neighbors of a cell that exist on the board (up to six)."""
         q, r = key
         return [(q + dq, r + dr) for dq, dr in DIRECTIONS if (q + dq, r + dr) in self.cells]
 
     def is_edge(self, key: Key) -> bool:
-        """Чи крайня клітинка: має менше шести сусідів на полі."""
+        """Whether a cell is on the edge: it has fewer than six neighbors on the board."""
         return key in self.edges
 
     def is_free(self, key: Key) -> bool:
-        """Чи можна закрити клітинку: існує, не закрита, і там немає кота."""
+        """Whether a cell can be blocked: it exists, is not already blocked, and has no cat."""
         return key in self.cells and key not in self.blocked and key != self.cat
 
     def new_game(self, blocked_count: int = 16) -> None:
-        """Почати нову партію: кіт на старті, випадкові закриті клітинки.
+        """Start a new game: place the cat at the start and add random blocked cells.
 
-        Закриті клітинки не потрапляють на старт і на два кільця навколо нього.
+        Blocked cells cannot be placed on the start cell or within two rings of it.
         """
         candidates = sorted(key for key in self.cells if hex_distance(key, START) > SAFE_RADIUS)
         self.blocked = set(self._rng.sample(candidates, min(blocked_count, len(candidates))))
@@ -112,10 +112,10 @@ class Board:
         self._route = self._find_route()
 
     def play(self, key: Key) -> Outcome:
-        """Хід гравця: закрити клітинку, потім хід кота.
+        """Player's turn: block a cell, then move the cat.
 
-        Немає шляху до краю → WON; кіт ступив на крайню клітинку → ESCAPED;
-        інакше → CAT_MOVED. Невалідний клік → IGNORED, поле не змінюється.
+        No path to the edge → WON; cat reaches an edge cell → ESCAPED;
+        otherwise → CAT_MOVED. Invalid click → IGNORED; the board is unchanged.
         """
         if self.finished or not self.is_free(key):
             return Outcome.IGNORED
@@ -137,14 +137,14 @@ class Board:
         return Outcome.CAT_MOVED
 
     def route(self) -> list[Key]:
-        """Найкоротший шлях кота до краю (BFS), від поточної клітинки; [] якщо шляху немає."""
+        """Shortest path from the cat's current cell to the edge (BFS); [] if no path exists."""
         return list(self._route)
 
     def _find_route(self) -> list[Key]:
-        """BFS від кота до найближчої вільної крайньої клітинки, включно з обома кінцями.
+        """BFS from the cat to the nearest unblocked edge cell, including both endpoints.
 
-        Серед однаково коротких шляхів обирається перший за порядком DIRECTIONS,
-        тож кіт ходить передбачувано.
+        When paths have the same length, choose the first in DIRECTIONS order,
+        so the cat moves predictably.
         """
         came_from: dict[Key, Key | None] = {self.cat: None}
         queue = deque([self.cat])

@@ -1,7 +1,7 @@
-"""Гра «Спіймай кота» на мапі Львова: логіка поля (board) і Qt-віджет (widget).
+"""The "Catch the Cat" game on the Lviv map: board logic (board) and Qt widget (widget).
 
-HexGameWidget імпортується ліниво, щоб ``hex_game.board`` можна було
-використовувати й перевіряти без Qt.
+HexGameWidget is imported lazily so ``hex_game.board`` can be used and tested
+without Qt.
 """
 __all__ = ["HexGameWidget"]
 
