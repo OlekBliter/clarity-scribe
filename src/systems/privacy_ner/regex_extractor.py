@@ -24,7 +24,7 @@ class RegexExtractor:
                 r"|(?<!\d)\d{4}[./-]\d{1,2}[./-]\d{1,2}(?!\d)"
                 rf"|(?<!\d)\d{{1,2}}\s+(?:{months})\s+\d{{4}}(?:\s*(?:року|р\b))?", re.IGNORECASE)),
             (EntityType.OTHER_ID, re.compile(r"(?<!\d)(?:\d[ -]?){8,18}\d(?!\d)")),  # tax id, passport, card
-            (EntityType.OTHER_ID, re.compile(r"(?<!\w)[А-ЯІЇЄҐA-Z]{2}\s?\d{6}(?!\d)", re.IGNORECASE)),  # passport "КН 228777"
+            (EntityType.OTHER_ID, re.compile(r"(?<!\w)[А-ЯІЇЄҐA-Z]{2}\s?\d{6}(?!\d)", re.IGNORECASE)),  # passport "KN 228777"
         ]
 
     def extract(self, text: str) -> list[Span]:

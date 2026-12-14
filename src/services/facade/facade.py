@@ -38,7 +38,7 @@ PROCESSING_STEPS = (
     "mark_drafted",
 )
 
-# The five rows of the "Обробка запису" panel, in display order.
+# The five rows of the "Record processing" panel, in display order.
 STAGE_KEYS = ("transcription", "anonymization", "biomarkers", "medical_card", "soap")
 
 # State of one stage row.
@@ -107,7 +107,7 @@ class ClarityScribeFacade(ABC):
         Returns:
             ``{"patient_id": str, "name": str,
                "contacts_line": "+380... • mail • зручний канал: Telegram",
-               "has_card": bool,          # the "Медкартка" button is active
+               "has_card": bool,          # the "Medical card" button is active
                "has_dynamics": bool,      # >= 2 approved sessions
                "sessions": [              # newest first
                    {"session_id": str, "number": int, "date": "02.10.2026",

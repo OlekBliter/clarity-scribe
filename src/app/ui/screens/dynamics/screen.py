@@ -1,13 +1,12 @@
 """Track metric trends across approved sessions."""
 from __future__ import annotations
 
-from html import escape
 from typing import Any
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QPushButton, QToolButton, QToolTip, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
+    QPushButton, QToolButton, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from src.app.ui import metrics, strings
@@ -19,6 +18,7 @@ from src.app.ui.screens.base import BaseScreen
 from src.app.ui.widgets.badge import Badge
 from src.app.ui.widgets.breadcrumb import Breadcrumb
 from src.app.ui.widgets.buttons import outline_button
+from src.app.ui.widgets.hint_popover import HintPopover
 from src.app.ui.widgets.sparkline_chart import SparklineChart
 
 _DIRECTION_VARIANTS = {"up": "warning", "down": "info", "stable": "neutral"}
@@ -53,9 +53,9 @@ def _help(metric):
     hint = strings.DYNAMICS_HINTS[metric]
     button.setAccessibleName(strings.DYNAMICS_METRIC_NAMES[metric])
     button.setAccessibleDescription(hint)
-    tip = f"<p>{escape(hint)}</p>"
-    button.setToolTip(tip)
-    button.clicked.connect(lambda: QToolTip.showText(button.mapToGlobal(button.rect().bottomLeft()), tip, button))
+    title = strings.DYNAMICS_METRIC_NAMES[metric]
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    button.clicked.connect(lambda: HintPopover(button, title, hint).popup())
     return button
 
 
@@ -276,7 +276,6 @@ class DynamicsScreen(BaseScreen):
         results.addLayout(self._grid)
 
         layout.addWidget(self._results)
-        layout.addWidget(_label(strings.DYNAMICS_NOTE, "Muted", wrap=True))
         layout.addStretch()
 
     def _open_history(self, chart, metric, history, direction, slope_text):

@@ -265,7 +265,7 @@ class Sanitizer:
                 start -= 1
             ranges.append((words[start].start(), words[end - 1].end()))
 
-        # Combine overlapping titles and compounds such as "лікар-психіатр".
+        # Combine overlapping titles and compounds such as "doctor-psychiatrist".
         joined = []
         for start, end in sorted(ranges):
             if joined and (

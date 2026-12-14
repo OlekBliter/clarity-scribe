@@ -7,7 +7,7 @@
     MyPopup(field).popup()
 
 The card sits in a transparent window with a shadow and fades in (POPOVER_FADE_MS).
-It opens below the "anchor" (field), aligned to its left edge, or above it if there is
+It opens below the "anchor" (field), aligned to its left edge (or right edge with align_right), or above it if there is
 not enough room below. Clicking outside the card closes it; clicking the anchor only
 closes it rather than reopening it. Esc closes it. The window is deleted on close (dismissed signal).
 
@@ -88,13 +88,14 @@ class Popover(QWidget):
 
     dismissed = Signal()
 
-    def __init__(self, anchor: QWidget, card_name: str) -> None:
+    def __init__(self, anchor: QWidget, card_name: str, *, align_right: bool = False) -> None:
         super().__init__(anchor, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._anchor = anchor
+        self._align_right = align_right  # Align the card's right edge with the anchor's right edge.
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(*(metrics.POPOVER_SHADOW,) * 4)
@@ -119,7 +120,8 @@ class Popover(QWidget):
         anchor = self._anchor
         inset = metrics.POPOVER_SHADOW
         gap = metrics.POPOVER_GAP
-        pos = anchor.mapToGlobal(QPoint(-inset, anchor.height() + gap - inset))
+        x = anchor.width() - self.width() + inset if self._align_right else -inset
+        pos = anchor.mapToGlobal(QPoint(x, anchor.height() + gap - inset))
         screen = anchor.screen().availableGeometry()
         if pos.y() + self.height() > screen.bottom():
             pos.setY(anchor.mapToGlobal(QPoint(0, -gap)).y() - self.height() + inset)
