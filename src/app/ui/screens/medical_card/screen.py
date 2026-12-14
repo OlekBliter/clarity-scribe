@@ -193,9 +193,14 @@ class MedicalCardScreen(BaseScreen):
         self._crumb.set_path([S.NAV_PATIENTS, data["patient_name"] or S.NO_NAME,
                               S.MEDCARD_BREADCRUMB])
         caption, variant = badge_for(data["badge"])
+        tooltip = S.MEDCARD_STATUSES.get(data["status"], data["status"])
+        if data["badge"] == "approved" and data.get("awaits_soap"):
+            # Session #1 is approved only together with its SOAP note.
+            caption, variant, tooltip = (S.MEDCARD_AWAITS_SOAP_BADGE, "warning",
+                                         S.MEDCARD_AWAITS_SOAP_HINT)
         self._badge.setText(caption)
         self._badge.set_variant(variant)
-        self._badge.setToolTip(S.MEDCARD_STATUSES.get(data["status"], data["status"]))
+        self._badge.setToolTip(tooltip)
         self._badge.show()
 
         content = CardColumns()
@@ -375,6 +380,8 @@ class MedicalCardScreen(BaseScreen):
                 self._busy = False
                 self._render_current(card, generation)
                 self._scroll.verticalScrollBar().setValue(position)
+                if approve and card.get("awaits_soap"):
+                    toast(S.MEDCARD_AWAITS_SOAP_HINT)
 
         self.call(action, self._patient_id, edits, self.review_started_at,
                   on_success=saved, on_error=failed)
@@ -416,4 +423,4 @@ class MedicalCardScreen(BaseScreen):
             self._source_edits.clear()
             self._data = None
             self._editing_approved = False
-        super().hideEvent(event)
+        super().hideEvent(event)

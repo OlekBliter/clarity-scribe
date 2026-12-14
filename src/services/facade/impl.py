@@ -319,12 +319,15 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
             biomarkers = self._biomarkers.find(conn, session_id)
             session["biomarkers"] = biomarkers
             
+            card = self._cards.find(conn, session["patient_id"])
+            card_approved = card is not None and card["status"] == "approved"
+
             first_session = None
             if session["session_number"] != 1:
                 first_session = self._sessions.get_by_number(conn, session["patient_id"], 1)
                 first_session["biomarkers"] = self._biomarkers.find(conn, first_session["session_id"])
                 
-        return build_soap_view(soap, session, patient, first_session, segments)
+        return build_soap_view(soap, session, patient, first_session, segments, card_approved)
 
     @_guard
     def save_soap(self, session_id: str, edits: list[dict[str, Any]], review_started_at: datetime) -> None:
@@ -406,8 +409,11 @@ class ClarityScribeFacadeImpl(ClarityScribeFacade):
             patient = self._patients.get(conn, patient_id)
             first_session = self._sessions.get_by_number(conn, patient_id, 1)
             segments = self._transcript.get_segments(conn, first_session["session_id"])
-            
-        return build_card_view(card, patient, segments, first_session["session_date"])
+            first_soap = self._soap.find(conn, first_session["session_id"])
+            first_soap_approved = first_soap is not None and first_soap["status"] == "approved"
+
+        return build_card_view(card, patient, segments, first_session["session_date"],
+                               first_soap_approved)
 
     @_guard
     def save_card(

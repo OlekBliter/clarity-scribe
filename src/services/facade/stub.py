@@ -543,12 +543,15 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
                     arrow = "up" if value > baseline else "down"
                 chips.append({"metric": metric, "value": value, "baseline": baseline, "arrow": arrow})
             approved = soap["status"] == "approved"
+            card = self._cards.get(session["patient_id"])
+            card_approved = card is not None and card["status"] == "approved"
             return {
                 "session_id": session_id, "patient_id": session["patient_id"],
                 "patient_name": self._patients[session["patient_id"]]["preferred_name"] or "Без імені",
                 "number": session["number"], "date": _fmt_date(session["date"]),
                 "status": soap["status"], "badge": "approved" if approved else "review",
                 "editable": not approved,
+                "awaits_card": session["number"] == 1 and not card_approved,
                 "subjective": {"text": soap["subjective"]["text"],
                                "sources": self._sources(soap["subjective"]["source_segments"])},
                 "objective": {"text": soap["objective"]["text"], "chips": chips},
@@ -668,6 +671,7 @@ class ClarityScribeFacadeStub(ClarityScribeFacade):
                 "patient_id": patient_id, "patient_name": patient["preferred_name"] or "Без імені",
                 "date": _fmt_date(first["date"]), "status": card["status"],
                 "badge": "approved" if approved else "review", "editable": not approved,
+                "awaits_soap": not (first["soap"] and first["soap"]["status"] == "approved"),
                 "contacts": {
                     "preferred_name": patient["preferred_name"], "birth_date": patient["birth_date"],
                     "age": _age(patient["birth_date"]), "phone": patient["phone"], "email": patient["email"],

@@ -179,6 +179,7 @@ class ClarityScribeFacade(ABC):
                "number": int, "date": "02.10.2026",
                "status": "draft" | "approved", "badge": "review" | "approved",
                "editable": bool,
+               "awaits_card": bool,
                "subjective": {"text": str,
                               "sources": [{"segment_id": int, "time": "07:45", "quote": str}]},
                "objective": {"text": str,
@@ -187,6 +188,8 @@ class ClarityScribeFacade(ABC):
                "assessment": {"text": str, "basis": "doctor_stated" | "model_synthesis"},
                "plan": [{"text": str,
                         "origin": "doctor_stated" | "recommended" | "doctor_added"}]}``
+            ``awaits_card`` is true for session #1 while the medical card is not approved:
+            the session becomes approved only after both the note and the card are.
         """
 
     @abstractmethod
@@ -252,6 +255,7 @@ class ClarityScribeFacade(ABC):
             ``{"patient_id": str, "patient_name": str, "date": "04.09.2026",
                "status": "draft" | "approved", "badge": "review" | "approved",
                "editable": bool,
+               "awaits_soap": bool,
                "contacts": {"preferred_name": str | None, "birth_date": str | None,
                             "age": int | None, "phone": str | None, "email": str | None,
                             "preferred_channel": str | None,
@@ -265,6 +269,8 @@ class ClarityScribeFacade(ABC):
                            "edited_by_doctor": bool}]}``
             ``fields`` holds the 22 model fields plus the doctor fields
             (``scales.*``, ``hypotheses.*``, ``agreements.*``).
+            ``awaits_soap`` is true while the SOAP note of session #1 is not approved:
+            the session becomes approved only after both the card and the note are.
 
         Raises:
             FacadeError: The patient has no card yet.

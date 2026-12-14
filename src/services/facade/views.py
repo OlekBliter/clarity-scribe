@@ -44,9 +44,14 @@ def build_sources(segment_ids: list[int], segments: list[dict[str, Any]]) -> lis
 
 def build_soap_view(
     soap: dict[str, Any], session: dict[str, Any], patient: dict[str, Any],
-    first_session: dict[str, Any] | None, segments: list[dict[str, Any]]
+    first_session: dict[str, Any] | None, segments: list[dict[str, Any]],
+    card_approved: bool = True,
 ) -> dict[str, Any]:
-    """Builds the dictionary for the SOAP note screen."""
+    """Builds the dictionary for the SOAP note screen.
+
+    ``card_approved`` tells whether the patient's medical card is approved; session #1
+    is approved only together with it, so it drives ``awaits_card``.
+    """
     soap_data = soap["final"]
     biomarkers = session.get("biomarkers") or {}
     first_biomarkers = (first_session.get("biomarkers") or {}) if first_session else {}
@@ -85,6 +90,7 @@ def build_soap_view(
         "status": soap["status"],
         "badge": "approved" if approved else "review",
         "editable": soap["status"] == "draft",
+        "awaits_card": session["session_number"] == 1 and not card_approved,
         "subjective": {
             "text": soap_data.get("subjective", {}).get("text", ""),
             "sources": build_sources(soap_data.get("subjective", {}).get("source_segments", []), segments)
@@ -100,9 +106,14 @@ def build_soap_view(
 
 
 def build_card_view(
-    card: dict[str, Any], patient: dict[str, Any], segments: list[dict[str, Any]], session_date: str
+    card: dict[str, Any], patient: dict[str, Any], segments: list[dict[str, Any]], session_date: str,
+    first_soap_approved: bool = True,
 ) -> dict[str, Any]:
-    """Builds the dictionary for the Medical Card screen."""
+    """Builds the dictionary for the Medical Card screen.
+
+    ``first_soap_approved`` tells whether the SOAP note of session #1 is approved;
+    session #1 is approved only together with the card, so it drives ``awaits_soap``.
+    """
     draft_fields = {f["field_id"]: f for f in card["draft"]["fields"]}
     data_fields = {f["field_id"]: f for f in card["data"]["fields"]}
     for field_id in _DOCTOR_FIELDS:
@@ -152,6 +163,7 @@ def build_card_view(
         "status": card["status"],
         "badge": "approved" if card["status"] == "approved" else "review",
         "editable": card["status"] != "approved",
+        "awaits_soap": not first_soap_approved,
         "contacts": {
             "preferred_name": patient.get("preferred_name"),
             "birth_date": patient.get("birth_date"),
@@ -165,4 +177,4 @@ def build_card_view(
             "emergency_consent": bool(emergency_consent) if emergency_consent is not None else None,
         },
         "fields": fields
-    }
+    }

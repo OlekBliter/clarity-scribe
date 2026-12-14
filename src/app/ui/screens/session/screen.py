@@ -186,8 +186,12 @@ class SessionScreen(BaseScreen):
     def _render_soap(self, soap: dict[str, Any]) -> None:
         self._data["soap"] = soap
         text, variant = badge_for(soap.get("badge"))
+        hint = ""
+        if soap.get("badge") == "approved" and soap.get("awaits_card"):
+            text, variant, hint = S.SESSION_AWAITS_CARD_BADGE, "warning", S.SESSION_AWAITS_CARD_HINT
         self.view.badge.setText(text)
         self.view.badge.set_variant(variant)
+        self.view.badge.setToolTip(hint)
         self.view.badge.setVisible(bool(text))
         self.view.soap.setEnabled(True)
         self.view.soap.set_soap(soap)
@@ -292,7 +296,10 @@ class SessionScreen(BaseScreen):
         edits = self._edits()
         if self._busy or not self._valid_edits(edits):
             return
-        if not self._confirm(S.SESSION_APPROVE, S.SESSION_CONFIRM_APPROVE):
+        # Session #1 is approved only together with the medical card: say so up front.
+        message = (S.SESSION_CONFIRM_APPROVE_FIRST if self._data["soap"].get("awaits_card")
+                   else S.SESSION_CONFIRM_APPROVE)
+        if not self._confirm(S.SESSION_APPROVE, message):
             return
         # Freeze the submitted note through approval and the authoritative reread.
         self.view.soap.setEnabled(False)
@@ -301,8 +308,13 @@ class SessionScreen(BaseScreen):
             self.view.soap.setEnabled(True)
             self._action_error(error)
 
+        def reloaded(soap):
+            self._render_soap(soap)
+            if soap.get("awaits_card"):
+                self._toast(S.SESSION_AWAITS_CARD_HINT)
+
         def approved(_result):
-            self._request(self.facade.get_soap, self.session_id, success=self._render_soap,
+            self._request(self.facade.get_soap, self.session_id, success=reloaded,
                           failure=self._refresh_failed)
 
         self._request(self.facade.approve_soap, self.session_id, edits,
@@ -381,7 +393,7 @@ class SessionScreen(BaseScreen):
         if self._busy or not self._data.get("soap"):
             return
         data = self.view.soap.export_data()
-        data["status_label"] = self.view.badge.text()
+        data["status_label"] = badge_for(self._data["soap"].get("badge"))[0]  # not the "awaits" badge text
         name = S.PDF_SOAP_NAME.format(name=data.get("patient_name", S.NO_NAME), number=data.get("number", ""))
         path = ask_save_path(self, name)
         if path is None:
