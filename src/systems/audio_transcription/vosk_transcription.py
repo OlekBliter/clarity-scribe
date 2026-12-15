@@ -8,6 +8,9 @@ from dotenv import load_dotenv
 import os
 from .exceptions import ModelNotFoundError
 
+# Default path to vosk model directory
+DEFAULT_VOSK_DIR = os.path.join("models", "vosk-model-small-uk-v3-small")
+
 # Maximum pause (in seconds) between two neighbouring words that still keeps
 # them in the same segment. A longer pause starts a new segment.
 limit = 1.0                  
@@ -37,7 +40,7 @@ def load_model(model_path: str | None = None) -> Model:
     """
     if model_path is None:
         load_dotenv()
-        model_path = os.getenv("VOSK_MODEL_DIR")
+        model_path = os.getenv("VOSK_MODEL_DIR") or DEFAULT_VOSK_DIR
     if not model_path:
         raise ModelNotFoundError(
             "VOSK_MODEL_DIR is not set; define it in .env or the environment."
